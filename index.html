@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sri Sai Balaji Vegetables – Billing System</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green:#1a6b3a;--green2:#2e8b57;--gold:#c9960c;
+  --cream:#fdf8ee;--text:#1a2e22;--muted:#5a7a63;--red:#c0392b;
+  --leafy:#0d6e5e;--leafy2:#1a8a72;
+  --shadow:0 4px 24px rgba(26,107,58,.12);--r:12px;
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);min-height:100vh}
+
+/* HEADER */
+.site-header{background:linear-gradient(135deg,var(--green) 0%,#0f4a28 100%);color:white;padding:14px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 4px 20px rgba(0,0,0,.25);position:sticky;top:0;z-index:100}
+.site-header .logo{font-size:1.9rem}
+.site-header h1{font-family:'Playfair Display',serif;font-size:1.2rem;line-height:1.2}
+.site-header p{font-size:.72rem;opacity:.75}
+.header-right{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn-hist{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.4);color:white;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:.82rem;font-weight:600;transition:.2s;white-space:nowrap}
+.btn-hist:hover{background:rgba(255,255,255,.28)}
+
+/* SCREENS */
+.screen{display:none;padding:24px 18px;max-width:960px;margin:0 auto}
+.screen.active{display:block}
+
+/* HOME */
+#screen-home{text-align:center}
+.home-greeting{margin:26px 0 8px}
+.home-greeting h2{font-family:'Playfair Display',serif;font-size:1.9rem;color:var(--green)}
+.home-greeting p{color:var(--muted);margin-top:5px;font-size:.95rem}
+.home-cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:26px auto;max-width:560px}
+.home-card{background:white;border-radius:16px;padding:30px 22px;box-shadow:var(--shadow);cursor:pointer;transition:.25s;border:2.5px solid transparent;position:relative;overflow:hidden}
+.home-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 60%,rgba(46,139,87,.06));pointer-events:none}
+.home-card:hover{border-color:var(--green2);transform:translateY(-4px);box-shadow:0 12px 36px rgba(26,107,58,.2)}
+.home-card .icon{font-size:2.8rem;margin-bottom:12px}
+.home-card h3{font-size:1.15rem;font-weight:700;color:var(--green)}
+.home-card p{font-size:.85rem;color:var(--muted);margin-top:5px}
+
+/* FORM */
+.section-title{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--green);margin-bottom:5px}
+.section-sub{color:var(--muted);font-size:.88rem;margin-bottom:20px}
+.form-card{background:white;border-radius:var(--r);padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-weight:600;font-size:.88rem;color:var(--text)}
+.form-group input,.form-group select{border:2px solid #dde8e2;border-radius:8px;padding:11px 13px;font-size:.97rem;font-family:inherit;transition:.2s;background:#fafff9}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:var(--green2);background:white;box-shadow:0 0 0 3px rgba(46,139,87,.12)}
+.layout-toggle{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.layout-opt{border:2.5px solid #dde8e2;border-radius:10px;padding:14px;cursor:pointer;transition:.2s;text-align:center;background:#fafff9}
+.layout-opt:hover{border-color:var(--green2)}
+.layout-opt.selected{border-color:var(--green);background:#edf7f1}
+.layout-opt .licon{font-size:1.6rem}
+.layout-opt h4{font-size:.9rem;font-weight:700;margin-top:5px;color:var(--green)}
+.layout-opt p{font-size:.74rem;color:var(--muted);margin-top:2px}
+
+/* BILL SECTION CARDS */
+.bill-section-card{background:white;border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+.bill-section-header{display:flex;align-items:center;justify-content:space-between;padding:13px 18px}
+.bill-section-header.normal{background:linear-gradient(90deg,#edf7f1,#f7fbf8);border-bottom:2px solid #c8e8d0}
+.bill-section-header.leafy{background:linear-gradient(90deg,#e8f5f2,#f0faf8);border-bottom:2px solid #c0e8e0}
+.bill-section-header h3{font-size:.93rem;font-weight:700;display:flex;align-items:center;gap:7px}
+.bill-section-header.normal h3{color:var(--green)}
+.bill-section-header.leafy h3{color:var(--leafy)}
+.section-subtotal{font-size:.87rem;font-weight:700}
+.section-subtotal.normal{color:var(--green)}
+.section-subtotal.leafy{color:var(--leafy)}
+
+/* ITEMS TABLE */
+.items-table{width:100%;border-collapse:collapse}
+.items-table th{padding:9px 7px;font-size:.78rem;font-weight:700;text-align:left;color:white}
+.items-table th:first-child{width:36px;border-radius:6px 0 0 6px}
+.items-table th:last-child{border-radius:0 6px 6px 0}
+.th-normal{background:var(--green)}
+.th-leafy{background:var(--leafy)}
+.items-table td{padding:5px 5px;border-bottom:1px solid #f0f4f1;vertical-align:middle}
+.items-table tr:hover td{background:#f7fbf8}
+.item-name{font-size:.85rem;font-family:'Noto Sans Telugu',sans-serif;font-weight:600;color:var(--text)}
+.item-eng{font-size:.69rem;color:var(--muted)}
+.items-table input[type="number"]{width:100%;border:1.5px solid #dde8e2;border-radius:6px;padding:6px 5px;font-size:.86rem;font-family:inherit;background:#fafff9;transition:.15s}
+.items-table input:focus{outline:none;border-color:var(--green2);background:white}
+.amt-cell{font-weight:600;font-size:.86rem;min-width:62px}
+.amt-cell.normal{color:var(--green)}
+.amt-cell.leafy{color:var(--leafy)}
+
+/* SUBTOTAL + GRAND TOTAL */
+.subtotal-bar{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;font-weight:700;font-size:.88rem}
+.subtotal-bar.normal{background:#edf7f1;color:var(--green)}
+.subtotal-bar.leafy{background:#e8f5f2;color:var(--leafy)}
+.gap-1cm{height:1cm;background:white}
+.total-summary{background:white;border-radius:var(--r);box-shadow:var(--shadow);padding:16px 20px;margin-bottom:16px}
+.total-summary h4{font-size:.84rem;font-weight:700;color:var(--muted);margin-bottom:11px;text-transform:uppercase;letter-spacing:.06em}
+.total-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f0f4f1}
+.total-row:last-child{border-bottom:none;border-top:2px solid var(--green);margin-top:4px;padding-top:11px}
+.total-row .tl{font-size:.86rem;color:var(--muted)}
+.total-row .tv{font-weight:700;font-size:.93rem}
+.total-row:last-child .tl{color:var(--text);font-weight:700;font-size:.93rem}
+.total-row:last-child .tv{font-size:1.18rem;color:var(--green)}
+
+/* BUTTONS */
+.action-row{display:flex;gap:11px;margin-top:18px;flex-wrap:wrap}
+.btn{padding:12px 22px;border:none;border-radius:10px;cursor:pointer;font-size:.93rem;font-weight:700;font-family:inherit;transition:.2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--green);color:white;box-shadow:0 4px 14px rgba(26,107,58,.3)}
+.btn-primary:hover{background:#0f4a28;transform:translateY(-2px)}
+.btn-secondary{background:white;color:var(--green);border:2px solid var(--green)}
+.btn-secondary:hover{background:#edf7f1}
+.btn-danger{background:#fdf0ee;color:var(--red);border:2px solid #f5c6c0}
+.btn-danger:hover{background:#fce0dc}
+.btn-gold{background:var(--gold);color:white}
+.btn-gold:hover{background:#a67c0a}
+.btn-teal{background:var(--leafy);color:white}
+.btn-teal:hover{background:#0a5a4d}
+.btn-sm{padding:7px 13px;font-size:.8rem}
+
+/* PREVIEW */
+.preview-actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+
+/* PAPER BILL */
+.bill-paper{background:white;width:100%;max-width:540px;margin:0 auto;border:1px solid #bbb;font-family:'Noto Sans Telugu','DM Sans',sans-serif;box-shadow:0 8px 40px rgba(0,0,0,.12);padding:16px 14px 22px}
+.bp-header{text-align:center;border-bottom:2px double #1a6b3a;padding-bottom:9px;margin-bottom:9px}
+.bp-deity{font-size:1.4rem;margin-bottom:2px}
+.bp-shop{font-size:1.05rem;font-weight:700;color:var(--green);font-family:'Noto Sans Telugu',sans-serif}
+.bp-addr{font-size:.74rem;color:#555;margin-top:2px}
+.bp-meta{display:flex;justify-content:space-between;font-size:.77rem;margin:5px 0}
+.bp-customer{font-size:.79rem;margin-bottom:7px}
+.bill-paper table{width:100%;border-collapse:collapse;font-size:.77rem}
+.bill-paper table th{border:1px solid #999;padding:4px 4px;background:#f0f4f1;font-weight:700;text-align:center}
+.bill-paper table td{border:1px solid #ccc;padding:3px 4px}
+.bill-paper table td.c{text-align:center}
+.bill-paper table td.r{text-align:right}
+.bp-sec-hdr td{background:#1a6b3a!important;color:white!important;font-weight:700!important;text-align:center!important;font-size:.77rem!important;border-color:#1a6b3a!important;padding:5px!important}
+.bp-sec-hdr.leafy td{background:var(--leafy)!important;border-color:var(--leafy)!important}
+.bp-gap td{height:10px;border:none!important;background:transparent!important}
+.bp-sub td{background:#f7fbf8!important;font-weight:700!important;text-align:right!important;color:var(--green)!important;border-top:1.5px solid var(--green)!important}
+.bp-sub.leafy td{background:#f0faf8!important;color:var(--leafy)!important;border-top-color:var(--leafy)!important}
+.bp-grand td{background:#1a6b3a!important;color:white!important;font-weight:700!important;font-size:.83rem!important;text-align:right!important;border-color:#1a6b3a!important;padding:5px 4px!important}
+.bp-sign{display:flex;justify-content:space-between;margin-top:16px;font-size:.72rem;border-top:1px solid #ccc;padding-top:8px}
+
+/* MODERN BILL */
+.bill-modern{background:white;width:100%;max-width:620px;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 12px 50px rgba(0,0,0,.15)}
+.bm-header{background:linear-gradient(135deg,#1a6b3a 0%,#0f4a28 100%);color:white;padding:24px 28px}
+.bm-header h2{font-family:'Playfair Display',serif;font-size:1.45rem}
+.bm-meta{display:flex;gap:18px;margin-top:13px;flex-wrap:wrap}
+.bm-meta-item .mk{font-size:.68rem;opacity:.7;text-transform:uppercase;letter-spacing:.05em}
+.bm-meta-item .mv{font-size:.88rem;font-weight:600}
+.bm-sec-label{display:flex;align-items:center;gap:7px;padding:9px 26px;font-size:.79rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.bm-sec-label.normal{background:#edf7f1;color:var(--green);border-left:4px solid var(--green)}
+.bm-sec-label.leafy{background:#e8f5f2;color:var(--leafy);border-left:4px solid var(--leafy)}
+.bm-sec-gap{height:1cm;background:#f7f7f7;display:flex;align-items:center;justify-content:center}
+.bm-sec-gap span{font-size:.7rem;color:#ccc;letter-spacing:.15em}
+.bm-body{padding:0 26px 8px}
+.bm-body table{width:100%;border-collapse:collapse}
+.bm-body table th{font-size:.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:7px 7px;border-bottom:2px solid #e5ede8;text-align:left}
+.bm-body table td{padding:8px 7px;border-bottom:1px solid #f0f4f1;font-size:.84rem}
+.bm-body table td.r{text-align:right}
+.bm-body table tr:last-child td{border-bottom:none}
+.bm-sub-row{display:flex;justify-content:space-between;align-items:center;padding:9px 26px;font-size:.86rem;font-weight:700}
+.bm-sub-row.normal{background:#f0faf4;color:var(--green)}
+.bm-sub-row.leafy{background:#ebf7f4;color:var(--leafy)}
+.bm-totals{padding:14px 26px;background:#f7fbf8}
+.bm-tline{display:flex;justify-content:space-between;padding:5px 0;font-size:.86rem}
+.bm-tline.grand{border-top:2px solid var(--green);margin-top:5px;padding-top:11px}
+.bm-tline .btl{color:var(--muted)}
+.bm-tline .btv{font-weight:700}
+.bm-tline.grand .btl{font-weight:700;font-size:.97rem;color:var(--text)}
+.bm-tline.grand .btv{font-size:1.38rem;color:var(--green);font-family:'Playfair Display',serif}
+.bm-sign{padding:11px 26px 18px;display:flex;justify-content:space-between;font-size:.73rem;color:var(--muted)}
+
+/* HISTORY */
+.history-search{display:flex;gap:9px;margin-bottom:18px;flex-wrap:wrap}
+.history-search input{flex:1;min-width:150px;border:2px solid #dde8e2;border-radius:8px;padding:10px 13px;font-size:.93rem;font-family:inherit;background:#fafff9}
+.history-search input:focus{outline:none;border-color:var(--green2)}
+.bill-list{display:flex;flex-direction:column;gap:11px}
+.bill-card{background:white;border-radius:var(--r);padding:15px 16px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;cursor:pointer;transition:.2s;border:2px solid transparent}
+.bill-card:hover{border-color:var(--green2);transform:translateY(-2px)}
+.bc-icon{font-size:1.4rem;background:#edf7f1;padding:9px;border-radius:10px;flex-shrink:0}
+.bc-info{flex:1;min-width:0}
+.bc-info h4{font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-info p{font-size:.76rem;color:var(--muted);margin-top:2px}
+.bc-total{font-weight:700;font-size:.93rem;color:var(--green);text-align:right;flex-shrink:0}
+.bc-total small{display:block;font-size:.7rem;color:var(--muted);font-weight:400}
+.bc-del{background:none;border:none;cursor:pointer;font-size:.97rem;padding:5px;color:#c0392b;opacity:.6;transition:.15s;flex-shrink:0}
+.bc-del:hover{opacity:1}
+.empty-state{text-align:center;padding:46px 18px;color:var(--muted)}
+.empty-state .es-icon{font-size:2.6rem;margin-bottom:11px}
+.empty-state h3{font-size:1rem;margin-bottom:4px}
+
+/* BACK BTN */
+.back-btn{background:none;border:none;cursor:pointer;color:var(--green);font-size:.87rem;font-weight:600;display:inline-flex;align-items:center;gap:5px;padding:0;margin-bottom:14px;font-family:inherit}
+.back-btn:hover{color:#0f4a28}
+
+/* TOAST */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--green);color:white;padding:11px 20px;border-radius:50px;font-weight:600;font-size:.86rem;box-shadow:0 8px 30px rgba(0,0,0,.2);transition:.35s cubic-bezier(.34,1.56,.64,1);z-index:999;white-space:nowrap;max-width:90vw}
+#toast.show{transform:translateX(-50%) translateY(0)}
+
+/* MODE BADGE */
+.mode-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:20px;font-size:.76rem;font-weight:700;margin-left:9px}
+.mode-badge.buy{background:#e8f5e9;color:#2e7d32}
+.mode-badge.sell{background:#fff3e0;color:#e65100}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:white;border-radius:16px;padding:26px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center}
+.modal-box.wide{max-width:640px}
+.modal-box h3{font-size:1.02rem;font-weight:700;margin-bottom:7px}
+.modal-box p{color:var(--muted);font-size:.86rem;margin-bottom:18px;white-space:pre-line}
+.modal-btns{display:flex;gap:9px;justify-content:center}
+
+/* PNG MODAL */
+.png-modal-body{text-align:center;padding:4px 0}
+.png-modal-body img{max-width:100%;max-height:65vh;border-radius:7px;box-shadow:0 4px 20px rgba(0,0,0,.15)}
+.png-modal-actions{display:flex;gap:9px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+
+/* LOADER */
+.loader{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.4);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* MANAGE ITEMS */
+.manage-item-row{display:flex;align-items:center;gap:10px;padding:11px 15px;border-bottom:1px solid #f0f4f1;transition:background .15s}
+.manage-item-row:last-child{border-bottom:none}
+.manage-item-row:hover{background:#f7fbf8}
+.mi-no{font-size:.71rem;font-weight:700;min-width:28px;text-align:center;border-radius:6px;padding:3px 0}
+.mi-names{flex:1}
+.mi-tel{font-family:'Noto Sans Telugu',sans-serif;font-size:.96rem;font-weight:700;color:var(--text)}
+.mi-eng{font-size:.71rem;color:var(--muted);margin-top:1px}
+.mi-badge{font-size:.65rem;padding:2px 7px;border-radius:10px;font-weight:700;flex-shrink:0}
+.mi-badge.orig{background:#e8f5e9;color:#2e7d32}
+.mi-badge.custom{background:#fff3e0;color:#e65100}
+.mi-badge.leafy{background:#e8f5f2;color:var(--leafy)}
+.mi-actions{display:flex;gap:5px;flex-shrink:0}
+.mi-btn{border:none;border-radius:7px;cursor:pointer;padding:7px 10px;font-size:.78rem;font-weight:600;font-family:inherit;transition:.15s;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.mi-btn-edit{background:#edf7f1;color:var(--green)}
+.mi-btn-edit:hover{background:#d4eedd}
+.mi-btn-del{background:#fdf0ee;color:var(--red)}
+.mi-btn-del:hover{background:#fce0dc}
+
+/* RESPONSIVE */
+@media(max-width:640px){
+  .home-cards{grid-template-columns:1fr;max-width:310px}
+  .form-row{grid-template-columns:1fr}
+  .action-row{flex-direction:column}
+  .btn{justify-content:center}
+  .items-table th,.items-table td{padding:4px 3px;font-size:.73rem}
+  .bm-header,.bm-body,.bm-totals,.bm-sign,.bm-sec-label,.bm-sub-row{padding-left:14px;padding-right:14px}
+  .site-header h1{font-size:.92rem}
+  .mi-btn span{display:none}
+  .manage-item-row{flex-wrap:wrap}
+  .add-item-grid{grid-template-columns:1fr!important}
+}
+@media print{
+  body>*:not(#screen-preview){display:none!important}
+  #screen-preview{display:block!important;padding:0;max-width:none}
+  .preview-actions,.back-btn,.site-header{display:none!important}
+  .bill-paper,.bill-modern{box-shadow:none;max-width:100%}
+  .bill-modern{border-radius:0}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="site-header">
+  <div class="logo">🌿</div>
+  <div>
+    <h1>Sri Sai Balaji Vegetables</h1>
+    <p>హైదరాబాద్ - 500 090 | Billing System</p>
+  </div>
+  <div class="header-right">
+    <button class="btn-hist" onclick="showScreen('items')">🥦 Items</button>
+    <button class="btn-hist" onclick="showScreen('history')">📋 History</button>
+  </div>
+</header>
+
+<div id="toast"></div>
+
+<!-- Confirm Modal -->
+<div id="modal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-msg"></p>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- PNG Preview Modal -->
+<div id="png-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box wide">
+    <h3>🖼️ Bill Image Preview</h3>
+    <div class="png-modal-body"><img id="png-preview-img" src="" alt="Bill"></div>
+    <div class="png-modal-actions">
+      <a id="png-download-link" class="btn btn-primary btn-sm" download>⬇️ Download</a>
+      <button class="btn btn-secondary btn-sm" onclick="closePngModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Item Modal -->
+<div id="edit-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box" style="max-width:430px;text-align:left">
+    <h3 style="margin-bottom:5px">✏️ Edit Item</h3>
+    <p style="margin-bottom:16px;font-size:.82rem">Update serial number, name, or section.</p>
+    <input type="hidden" id="edit-id">
+    <div style="display:grid;grid-template-columns:110px 1fr;gap:12px;margin-bottom:12px">
+      <div class="form-group">
+        <label>Serial No <span style="color:var(--red)">*</span></label>
+        <input type="number" id="edit-no" min="1" style="border:2px solid #dde8e2;border-radius:8px;padding:11px 10px;width:100%;font-size:1rem;text-align:center;font-weight:700">
+      </div>
+      <div class="form-group">
+        <label>Section</label>
+        <select id="edit-section" style="border:2px solid #dde8e2;border-radius:8px;padding:11px 10px;width:100%;font-size:.9rem;font-family:inherit;background:#fafff9">
+          <option value="normal">🥕 Normal Vegetables</option>
+          <option value="leafy">🌿 Leafy Vegetables</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:12px">
+      <label>Telugu Name <span style="color:var(--red)">*</span></label>
+      <input type="text" id="edit-tel" style="font-family:'Noto Sans Telugu',sans-serif;font-size:1.05rem;border:2px solid #dde8e2;border-radius:8px;padding:11px 13px;width:100%">
+    </div>
+    <div class="form-group" style="margin-bottom:20px">
+      <label>English Name</label>
+      <input type="text" id="edit-eng" style="border:2px solid #dde8e2;border-radius:8px;padding:11px 13px;width:100%;font-family:inherit;font-size:.97rem">
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()" id="btn-save-edit">💾 Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HOME ══ -->
+<div id="screen-home" class="screen active">
+  <div class="home-greeting">
+    <h2>Welcome! నమస్కారం 🙏</h2>
+    <p>What would you like to do today?</p>
+  </div>
+  <div class="home-cards">
+    <div class="home-card buy" onclick="startMode('buy')">
+      <div class="icon">🛒</div>
+      <h3>Write to Buy</h3>
+      <p>Record items you want to purchase</p>
+    </div>
+    <div class="home-card sell" onclick="startMode('sell')">
+      <div class="icon">💰</div>
+      <h3>Write to Sell</h3>
+      <p>Create a bill for your customer</p>
+    </div>
+  </div>
+  <div style="max-width:560px;margin:0 auto 18px">
+    <div class="home-card" onclick="showScreen('items')" style="display:flex;align-items:center;gap:16px;padding:18px 22px;text-align:left">
+      <div class="icon" style="font-size:1.9rem;margin:0">🥦</div>
+      <div><h3 style="font-size:1rem">Manage Items – వస్తువులు</h3><p>Add, edit or delete item names</p></div>
+      <div style="margin-left:auto;font-size:1.3rem;color:var(--muted)">›</div>
+    </div>
+  </div>
+  <div style="text-align:center;color:var(--muted);font-size:.86rem;margin-top:5px">
+    Tap a button to start • <strong id="today-date"></strong>
+  </div>
+</div>
+
+<!-- ══ ENTRY ══ -->
+<div id="screen-entry" class="screen">
+  <button class="back-btn" onclick="showScreen('home')">← Back to Home</button>
+  <div style="display:flex;align-items:center;margin-bottom:4px">
+    <h2 class="section-title" id="entry-title">New Bill</h2>
+    <span class="mode-badge" id="entry-badge"></span>
+  </div>
+  <p class="section-sub" id="entry-sub"></p>
+
+  <div class="form-card">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Customer Name (optional)</label>
+        <input type="text" id="cust-name" placeholder="e.g. Raju Garu">
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="bill-date">
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <label style="font-weight:600;font-size:.88rem;display:block;margin-bottom:8px">Bill Layout Style</label>
+      <div class="layout-toggle">
+        <div class="layout-opt selected" id="lay-paper" onclick="selectLayout('paper')">
+          <div class="licon">📄</div><h4>Paper Style</h4><p>Traditional handwritten bill</p>
+        </div>
+        <div class="layout-opt" id="lay-modern" onclick="selectLayout('modern')">
+          <div class="licon">💻</div><h4>Modern Style</h4><p>Clean digital invoice</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 1 -->
+  <div class="bill-section-card">
+    <div class="bill-section-header normal">
+      <h3>🥕 Section 1: Normal Vegetables – కూరగాయలు</h3>
+      <span class="section-subtotal normal" id="n-sub-hdr">₹ 0.00</span>
+    </div>
+    <div style="overflow-x:auto;padding:0 4px">
+      <table class="items-table"><thead><tr id="n-thead"></tr></thead><tbody id="n-tbody"></tbody></table>
+    </div>
+    <div class="subtotal-bar normal">
+      <span>Section 1 Total</span><span id="n-subtotal">₹ 0.00</span>
+    </div>
+  </div>
+
+  <!-- 1cm gap -->
+  <div class="gap-1cm"></div>
+
+  <!-- Section 2 -->
+  <div class="bill-section-card">
+    <div class="bill-section-header leafy">
+      <h3>🌿 Section 2: Leafy Vegetables – ఆకుకూరలు</h3>
+      <span class="section-subtotal leafy" id="l-sub-hdr">₹ 0.00</span>
+    </div>
+    <div style="overflow-x:auto;padding:0 4px">
+      <table class="items-table"><thead><tr id="l-thead"></tr></thead><tbody id="l-tbody"></tbody></table>
+    </div>
+    <div class="subtotal-bar leafy">
+      <span>Section 2 Total</span><span id="l-subtotal">₹ 0.00</span>
+    </div>
+  </div>
+
+  <!-- Total Summary -->
+  <div class="total-summary">
+    <h4>Bill Total Summary</h4>
+    <div class="total-row"><span class="tl">🥕 Normal Vegetables</span><span class="tv" id="sum-normal">₹ 0.00</span></div>
+    <div class="total-row"><span class="tl">🌿 Leafy Vegetables</span><span class="tv" id="sum-leafy">₹ 0.00</span></div>
+    <div class="total-row"><span class="tl">Grand Total – మొత్తం</span><span class="tv" id="sum-grand">₹ 0.00</span></div>
+  </div>
+
+  <div class="action-row">
+    <button class="btn btn-primary" onclick="finishBill()">✅ Finish &amp; Generate Bill</button>
+    <button class="btn btn-secondary" onclick="clearAll()">🔄 Clear All</button>
+  </div>
+</div>
+
+<!-- ══ PREVIEW ══ -->
+<div id="screen-preview" class="screen">
+  <button class="back-btn" onclick="goBackToEdit()">← Back to Edit</button>
+  <div class="preview-actions">
+    <button class="btn btn-primary" onclick="window.print()">🖨️ Print</button>
+    <button class="btn btn-gold" onclick="saveImg('jpg')" id="btn-jpg">📷 Save as JPG</button>
+    <button class="btn btn-teal" onclick="saveImg('png')" id="btn-png">🖼️ Save as PNG</button>
+    <button class="btn btn-secondary" onclick="saveBill()" id="btn-save">💾 Save to History</button>
+    <button class="btn btn-secondary" onclick="showScreen('home')">🏠 New Bill</button>
+  </div>
+  <div id="save-note" style="font-size:.82rem;color:var(--muted);margin-bottom:9px;display:none">✅ Saved to history</div>
+  <div id="bill-out"></div>
+</div>
+
+<!-- ══ HISTORY ══ -->
+<div id="screen-history" class="screen">
+  <button class="back-btn" onclick="showScreen('home')">← Back to Home</button>
+  <h2 class="section-title">Bill History – పాత బిల్లులు</h2>
+  <p class="section-sub">Search and reopen all saved bills.</p>
+  <div class="history-search">
+    <input type="text" id="search-name" placeholder="🔍 Search by customer name…" oninput="loadHistory()">
+    <input type="date" id="search-date" onchange="loadHistory()">
+    <button class="btn btn-secondary btn-sm" onclick="clearSearch()">Clear</button>
+  </div>
+  <div class="bill-list" id="bill-list"></div>
+</div>
+
+<!-- ══ MANAGE ITEMS ══ -->
+<div id="screen-items" class="screen">
+  <button class="back-btn" onclick="showScreen('home')">← Back to Home</button>
+  <h2 class="section-title">Manage Items – వస్తువులు</h2>
+  <p class="section-sub">Add, edit, or delete vegetable items. Serial numbers 1–99 = Normal, 100+ = Leafy.</p>
+
+  <div class="form-card" style="margin-bottom:18px">
+    <h3 style="font-size:.95rem;font-weight:700;color:var(--green);margin-bottom:14px">➕ Add New Item</h3>
+    <div style="display:grid;grid-template-columns:110px 1fr;gap:12px;margin-bottom:12px" class="add-item-grid">
+      <div class="form-group">
+        <label>Serial No <span style="color:var(--red)">*</span></label>
+        <input type="number" id="add-no" min="1" placeholder="e.g. 36" style="font-size:1rem;font-weight:700;text-align:center">
+      </div>
+      <div class="form-group">
+        <label>Section <span style="color:var(--red)">*</span></label>
+        <select id="add-section" style="font-size:.95rem;cursor:pointer">
+          <option value="normal">🥕 Normal Vegetables</option>
+          <option value="leafy">🌿 Leafy Vegetables</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:11px;align-items:flex-end" class="add-item-grid">
+      <div class="form-group">
+        <label>Telugu Name <span style="color:var(--red)">*</span></label>
+        <input type="text" id="add-tel" placeholder="e.g. కొత్త కూర" style="font-family:'Noto Sans Telugu',sans-serif;font-size:1.03rem">
+      </div>
+      <div class="form-group">
+        <label>English Name <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <input type="text" id="add-eng" placeholder="e.g. New Vegetable">
+      </div>
+      <div class="form-group">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" onclick="addItem()" id="btn-add" style="white-space:nowrap">➕ Add Item</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:9px;margin-bottom:14px;align-items:center;flex-wrap:wrap">
+    <input type="text" id="item-search" placeholder="🔍 Search items…" oninput="renderItemsList()"
+      style="flex:1;min-width:150px;border:2px solid #dde8e2;border-radius:8px;padding:9px 13px;font-size:.93rem;font-family:inherit;background:#fafff9">
+    <span id="item-count" style="font-size:.8rem;color:var(--muted);white-space:nowrap"></span>
+  </div>
+
+  <!-- Normal section -->
+  <div class="bill-section-card" style="overflow:hidden;margin-bottom:14px">
+    <div class="bill-section-header normal">
+      <h3>🥕 Normal Vegetables – కూరగాయలు</h3>
+      <span id="n-item-count" style="font-size:.82rem;color:var(--green);font-weight:700"></span>
+    </div>
+    <div id="list-normal"></div>
+  </div>
+
+  <!-- Leafy section -->
+  <div class="bill-section-card" style="overflow:hidden;margin-bottom:14px">
+    <div class="bill-section-header leafy">
+      <h3>🌿 Leafy Vegetables – ఆకుకూరలు</h3>
+      <span id="l-item-count" style="font-size:.82rem;color:var(--leafy);font-weight:700"></span>
+    </div>
+    <div id="list-leafy"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════ JAVASCRIPT ════════════════════════ -->
+<script>
+// ══ STORAGE KEYS ══════════════════════════════════════════════
+const LS_ITEMS = 'sbv_items_v2';
+const LS_BILLS = 'sbv_bills_v2';
+
+// ══ DEFAULT ITEM DATA ══════════════════════════════════════════
+const DEF_NORMAL = [
+  {no:1,tel:'టమాట',eng:'Tomato'},{no:2,tel:'క్యారెట్',eng:'Carrot'},
+  {no:3,tel:'బీట్రూట్',eng:'Beetroot'},{no:4,tel:'క్యాబేజీ',eng:'Cabbage'},
+  {no:5,tel:'దోసకాయ',eng:'Cucumber'},{no:6,tel:'బొండకాయ',eng:'Okra'},
+  {no:7,tel:'పందకాయ',eng:'Pumpkin'},{no:8,tel:'వైట్',eng:'White Radish'},
+  {no:9,tel:'జీర',eng:'Cumin'},{no:10,tel:'క్యాప్సికం',eng:'Capsicum'},
+  {no:11,tel:'నల్లమిర్చి',eng:'Black Pepper'},{no:12,tel:'తెల్లమిర్చి',eng:'Green Chilli'},
+  {no:13,tel:'బఠాణి',eng:'Peas'},{no:14,tel:'అరటికాయలు',eng:'Raw Banana'},
+  {no:15,tel:'క్యాలిఫ్లవర్',eng:'Cauliflower'},{no:16,tel:'కాకరకాయ',eng:'Bitter Gourd'},
+  {no:17,tel:'గోరుచిక్కుడు',eng:'Cluster Beans'},{no:18,tel:'వెంకాయ',eng:'Brinjal'},
+  {no:19,tel:'జీరకాయ',eng:'Ridge Gourd'},{no:20,tel:'అలుగడ్డ',eng:'Potato'},
+  {no:21,tel:'ఉలిగడ్డ',eng:'Onion'},{no:22,tel:'సొరకాయ',eng:'Bottle Gourd'},
+  {no:23,tel:'చక్కడుకాయ',eng:'Sweet Pumpkin'},{no:24,tel:'కంద',eng:'Yam'},
+  {no:25,tel:'ఢామగడ్డ',eng:'Colocasia'},{no:26,tel:'పొట్టకాయ',eng:'Snake Gourd'},
+  {no:27,tel:'మామిడికాయ',eng:'Raw Mango'},{no:28,tel:'ముల్లంగి',eng:'Radish'},
+  {no:29,tel:'అల్లం',eng:'Ginger'},{no:30,tel:'వెల్లుల్లి',eng:'Garlic'},
+  {no:31,tel:'అరటిపళ్ళు',eng:'Bananas'},{no:32,tel:'మొరంగడ్డు',eng:'Drumstick'},
+  {no:33,tel:'ఉసిరి',eng:'Amla'},{no:34,tel:'గోటు చిక్కుడు',eng:'Winged Beans'},
+  {no:35,tel:'వర్తి కాయి',eng:'Other Vegetable'},
+];
+const DEF_LEAFY = [
+  {no:101,tel:'కొత్తిమీర',eng:'Coriander'},{no:102,tel:'కరివేపాకు',eng:'Curry Leaves'},
+  {no:103,tel:'పాలకూర',eng:'Spinach'},{no:104,tel:'గోంగూర',eng:'Sorrel Leaves'},
+  {no:105,tel:'పుదీనా',eng:'Mint'},{no:106,tel:'తోటకూర',eng:'Amaranth Greens'},
+  {no:107,tel:'మెంతికూర',eng:'Fenugreek Leaves'},{no:108,tel:'మునగాకు',eng:'Drumstick Leaves'},
+  {no:109,tel:'చుక్కకూర',eng:'Dill Greens'},{no:110,tel:'బచ్చలి కూర',eng:'Malabar Spinach'},
+  {no:111,tel:'ఉలిపొరక',eng:'Spring Onion'},{no:112,tel:'అకుకూరలు',eng:'Mixed Leafy Greens'},
+];
+
+// ══ STATE ══════════════════════════════════════════════════════
+let currentMode = 'sell', currentLayout = 'paper', currentBill = null, billSaved = false;
+
+// ══ ITEMS — load from localStorage or defaults ════════════════
+function loadItems() {
+  try {
+    const s = localStorage.getItem(LS_ITEMS);
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  // First run — seed defaults
+  const def = [...DEF_NORMAL, ...DEF_LEAFY].map(i => ({ ...i, orig: true }));
+  localStorage.setItem(LS_ITEMS, JSON.stringify(def));
+  return def;
+}
+function saveItems(arr) {
+  localStorage.setItem(LS_ITEMS, JSON.stringify(arr));
+}
+function getNormal(arr) { return arr.filter(i => i.no < 100).sort((a,b) => a.no - b.no); }
+function getLeafy(arr)  { return arr.filter(i => i.no >= 100).sort((a,b) => a.no - b.no); }
+
+// ══ BILLS ══════════════════════════════════════════════════════
+function loadBills() {
+  try { return JSON.parse(localStorage.getItem(LS_BILLS) || '[]'); } catch { return []; }
+}
+function saveBills(arr) { localStorage.setItem(LS_BILLS, JSON.stringify(arr)); }
+
+// ══ INIT ══════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('today-date').textContent =
+    new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  document.getElementById('bill-date').value = new Date().toISOString().slice(0,10);
+});
+
+// ══ NAVIGATION ════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'history') loadHistory();
+  if (id === 'items')   { renderItemsList(); clearAddForm(); }
+}
+
+// ══ MODE START ════════════════════════════════════════════════
+function startMode(mode) {
+  currentMode = mode; billSaved = false;
+  const isSell = mode === 'sell';
+  document.getElementById('entry-title').textContent = isSell ? 'New Sell Bill' : 'New Buy List';
+  document.getElementById('entry-sub').textContent   = isSell
+    ? 'Enter quantities & rates. Totals auto-calculate per section.'
+    : 'Enter quantities. Rate is optional.';
+  const b = document.getElementById('entry-badge');
+  b.textContent = isSell ? '💰 Sell Mode' : '🛒 Buy Mode';
+  b.className   = 'mode-badge ' + (isSell ? 'sell' : 'buy');
+  buildTables();
+  showScreen('entry');
+}
+
+// ══ BUILD TABLES ═══════════════════════════════════════════════
+function thRow(cls) {
+  return `<th class="${cls}">No.</th><th class="${cls}">Item (Telugu)</th><th class="${cls}">English</th>
+          <th class="${cls}" style="width:68px">Qty</th>
+          <th class="${cls}" style="width:68px">Rate ₹</th>
+          <th class="${cls}" style="width:76px">Amount ₹</th>`;
+}
+function itemRow(item, sec) {
+  const uid = (sec === 'leafy' ? 'L' : 'N') + item.no;
+  const ph  = currentMode === 'sell' ? 'req.' : 'opt.';
+  return `<tr id="row-${uid}">
+    <td style="text-align:center;font-size:.72rem;color:var(--muted)">${item.no}</td>
+    <td><div class="item-name">${esc(item.tel)}</div></td>
+    <td><div class="item-eng">${esc(item.eng||'')}</div></td>
+    <td><input type="number" min="0" step="0.001" id="qty-${uid}" placeholder="0"
+               oninput="calcRow('${uid}','${sec}')" style="width:60px"></td>
+    <td><input type="number" min="0" step="0.01" id="rate-${uid}" placeholder="${ph}"
+               oninput="calcRow('${uid}','${sec}')" style="width:60px"></td>
+    <td class="amt-cell ${sec}" id="amt-${uid}">—</td>
+  </tr>`;
+}
+function buildTables() {
+  const all = loadItems();
+  document.getElementById('n-thead').innerHTML = thRow('th-normal');
+  document.getElementById('n-tbody').innerHTML = getNormal(all).map(i => itemRow(i,'normal')).join('');
+  document.getElementById('l-thead').innerHTML = thRow('th-leafy');
+  document.getElementById('l-tbody').innerHTML = getLeafy(all).map(i => itemRow(i,'leafy')).join('');
+}
+
+// ══ CALCULATION ════════════════════════════════════════════════
+function calcRow(uid, sec) {
+  const q = parseFloat(document.getElementById('qty-' + uid)?.value)  || 0;
+  const r = parseFloat(document.getElementById('rate-' + uid)?.value) || 0;
+  const el = document.getElementById('amt-' + uid);
+  if (!el) return;
+  if (q > 0 && r > 0) { el.textContent = '₹ ' + (q*r).toFixed(2); el.style.opacity = '1'; }
+  else                 { el.textContent = '—'; el.style.opacity = '.4'; }
+  updateTotals();
+}
+function secSum(items, prefix) {
+  return items.reduce((s, i) => {
+    const q = parseFloat(document.getElementById('qty-'  + prefix + i.no)?.value) || 0;
+    const r = parseFloat(document.getElementById('rate-' + prefix + i.no)?.value) || 0;
+    return s + (q > 0 && r > 0 ? q * r : 0);
+  }, 0);
+}
+function updateTotals() {
+  const all = loadItems();
+  const n = secSum(getNormal(all), 'N');
+  const l = secSum(getLeafy(all),  'L');
+  const g = n + l;
+  const f = v => '₹ ' + v.toFixed(2);
+  document.getElementById('n-sub-hdr').textContent  = f(n);
+  document.getElementById('n-subtotal').textContent = f(n);
+  document.getElementById('l-sub-hdr').textContent  = f(l);
+  document.getElementById('l-subtotal').textContent = f(l);
+  document.getElementById('sum-normal').textContent = f(n);
+  document.getElementById('sum-leafy').textContent  = f(l);
+  document.getElementById('sum-grand').textContent  = f(g);
+}
+function clearAll() {
+  const all = loadItems();
+  [...getNormal(all).map(i=>['N',i]), ...getLeafy(all).map(i=>['L',i])].forEach(([p,i]) => {
+    const uid = p + i.no;
+    const q = document.getElementById('qty-'  + uid);
+    const r = document.getElementById('rate-' + uid);
+    const a = document.getElementById('amt-'  + uid);
+    if (q) q.value = ''; if (r) r.value = '';
+    if (a) { a.textContent = '—'; a.style.opacity = '.4'; }
+  });
+  updateTotals();
+}
+
+// ══ COLLECT ════════════════════════════════════════════════════
+function collectSec(items, prefix) {
+  return items.reduce((acc, item) => {
+    const uid  = prefix + item.no;
+    const qty  = document.getElementById('qty-'  + uid)?.value?.trim();
+    const rate = document.getElementById('rate-' + uid)?.value?.trim();
+    if (!qty || qty === '0') return acc;
+    const q = parseFloat(qty)||0, r = parseFloat(rate)||0;
+    acc.push({ no:item.no, name:item.tel, eng:item.eng||'', qty, rate:rate||'',
+               amount:(q>0&&r>0) ? (q*r).toFixed(2) : '' });
+    return acc;
+  }, []);
+}
+
+// ══ FINISH BILL ════════════════════════════════════════════════
+function finishBill() {
+  const all     = loadItems();
+  const nItems  = collectSec(getNormal(all), 'N');
+  const lItems  = collectSec(getLeafy(all),  'L');
+  if (!nItems.length && !lItems.length) { showToast('⚠️ Enter at least one item quantity!'); return; }
+  if (currentMode === 'sell') {
+    const miss = [...nItems, ...lItems].find(i => !i.rate);
+    if (miss) { showToast('⚠️ Rate required for Sell: ' + miss.name); return; }
+  }
+  const nT = nItems.reduce((s,i) => s + (parseFloat(i.amount)||0), 0);
+  const lT = lItems.reduce((s,i) => s + (parseFloat(i.amount)||0), 0);
+  currentBill = {
+    id:           'bill-' + Date.now(),
+    billNumber:   genBillNo(),
+    customerName: document.getElementById('cust-name').value.trim() || 'Customer',
+    date:         document.getElementById('bill-date').value,
+    mode:         currentMode,
+    layout:       currentLayout,
+    items:        nItems,
+    leafyItems:   lItems,
+    normalTotal:  nT,
+    leafyTotal:   lT,
+    grandTotal:   nT + lT,
+    createdAt:    new Date().toISOString()
+  };
+  billSaved = false;
+  renderPreview(currentBill);
+  showScreen('preview');
+}
+
+// ══ LAYOUT ════════════════════════════════════════════════════
+function selectLayout(l) {
+  currentLayout = l;
+  document.getElementById('lay-paper').classList.toggle('selected', l === 'paper');
+  document.getElementById('lay-modern').classList.toggle('selected', l === 'modern');
+}
+
+// ══ RENDER PREVIEW ════════════════════════════════════════════
+function renderPreview(bill) {
+  const btn  = document.getElementById('btn-save');
+  const note = document.getElementById('save-note');
+  if (btn)  { btn.disabled = false; btn.innerHTML = '💾 Save to History'; btn.style.cssText = ''; }
+  if (note) note.style.display = 'none';
+  document.getElementById('btn-jpg').disabled = false;
+  document.getElementById('btn-png').disabled = false;
+  document.getElementById('bill-out').innerHTML =
+    bill.layout === 'paper' ? paperBill(bill) : modernBill(bill);
+}
+
+// ── Paper Bill ────────────────────────────────────────────────
+function paperBill(bill) {
+  const isSell = bill.mode === 'sell';
+  const rows = items => items.length
+    ? items.map(i => `<tr><td class="c">${i.no}</td><td>${esc(i.name)}</td>
+        <td class="c">${i.qty}</td>
+        <td class="r">${i.rate?'₹'+i.rate:''}</td>
+        <td class="r">${i.amount?'₹'+i.amount:''}</td></tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:#bbb;padding:5px;font-size:.74rem">— No items —</td></tr>';
+  const hdr = `<tr><th style="width:28px">No.</th><th>PARTICULARS</th>
+    <th style="width:46px">Qty.</th><th style="width:54px">Rate</th><th style="width:64px">Amount</th></tr>`;
+  const totals = isSell ? `
+    <tr class="bp-sub"><td colspan="4">కూరగాయల మొత్తం (Normal Total)</td><td class="r">₹${(bill.normalTotal||0).toFixed(2)}</td></tr>
+    <tr class="bp-sub leafy"><td colspan="4">ఆకుకూరల మొత్తం (Leafy Total)</td><td class="r">₹${(bill.leafyTotal||0).toFixed(2)}</td></tr>
+    <tr class="bp-grand"><td colspan="4">మొత్తం (GRAND TOTAL)</td><td class="r">₹${(bill.grandTotal||0).toFixed(2)}</td></tr>` : '';
+  return `<div class="bill-paper" id="printable-bill">
+    <div class="bp-header">
+      <div class="bp-deity">🕉️</div>
+      <div class="bp-shop">శ్రీ సాయి బాలాజీ వెజిటబుల్స్</div>
+      <div class="bp-addr">ప్రగతినగర్, హైదరాబాద్ - 500 090</div>
+    </div>
+    <div class="bp-meta"><span>Bill No: <strong>${bill.billNumber}</strong></span><span>Date: <strong>${fmtDate(bill.date)}</strong></span></div>
+    <div class="bp-meta"><span>Mode: <strong>${isSell?'Sell / అమ్మకం':'Buy / కొనుగోలు'}</strong></span></div>
+    <div class="bp-customer">పేరు: <strong>${esc(bill.customerName)}</strong></div>
+    <table><thead>${hdr}</thead><tbody>
+      <tr class="bp-sec-hdr"><td colspan="5">🥕 Section 1: Normal Vegetables – కూరగాయలు</td></tr>
+      ${rows(bill.items||[])}
+      <tr class="bp-gap"><td colspan="5"></td></tr>
+      <tr class="bp-sec-hdr leafy"><td colspan="5">🌿 Section 2: Leafy Vegetables – ఆకుకూరలు</td></tr>
+      ${rows(bill.leafyItems||[])}
+      ${totals}
+    </tbody></table>
+    <div class="bp-sign"><span>Receiver's Signature</span><span>Signature</span></div>
+  </div>`;
+}
+
+// ── Modern Bill ───────────────────────────────────────────────
+function modernBill(bill) {
+  const isSell = bill.mode === 'sell';
+  const colH = `<tr><th>#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>`;
+  const rows = (items, col) => items.length
+    ? items.map(i => `<tr>
+        <td style="color:var(--muted);font-size:.75rem">${i.no}</td>
+        <td><strong style="font-family:'Noto Sans Telugu',sans-serif">${esc(i.name)}</strong><br>
+            <small style="color:var(--muted)">${esc(i.eng||'')}</small></td>
+        <td class="r">${i.qty}</td>
+        <td class="r">${i.rate?'₹ '+i.rate:'—'}</td>
+        <td class="r" style="font-weight:700;color:${col}">${i.amount?'₹ '+i.amount:'—'}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:#bbb;padding:10px;font-size:.82rem">— No items —</td></tr>';
+  const totals = isSell ? `
+    <div class="bm-totals">
+      <div class="bm-tline"><span class="btl">🥕 Normal Vegetables</span><span class="btv" style="color:var(--green)">₹ ${(bill.normalTotal||0).toFixed(2)}</span></div>
+      <div class="bm-tline"><span class="btl">🌿 Leafy Vegetables</span><span class="btv" style="color:var(--leafy)">₹ ${(bill.leafyTotal||0).toFixed(2)}</span></div>
+      <div class="bm-tline grand"><span class="btl">Grand Total – మొత్తం</span><span class="btv">₹ ${(bill.grandTotal||0).toFixed(2)}</span></div>
+    </div>` : `<div class="bm-totals"><span style="color:var(--muted);font-size:.86rem">${(bill.items?.length||0)+(bill.leafyItems?.length||0)} items recorded</span></div>`;
+  return `<div class="bill-modern" id="printable-bill">
+    <div class="bm-header">
+      <div style="opacity:.75;margin-bottom:3px;font-size:.93rem">🕉️ శ్రీ సాయి బాలాజీ వెజిటబుల్స్</div>
+      <h2>${isSell?'Sales Invoice':'Purchase List'}</h2>
+      <div class="bm-meta">
+        <div class="bm-meta-item"><div class="mk">Bill No.</div><div class="mv">${bill.billNumber}</div></div>
+        <div class="bm-meta-item"><div class="mk">Date</div><div class="mv">${fmtDate(bill.date)}</div></div>
+        <div class="bm-meta-item"><div class="mk">Customer</div><div class="mv">${esc(bill.customerName)}</div></div>
+        <div class="bm-meta-item"><div class="mk">Mode</div><div class="mv">${isSell?'💰 Sell':'🛒 Buy'}</div></div>
+      </div>
+    </div>
+    <div class="bm-sec-label normal">🥕 Section 1: Normal Vegetables – కూరగాయలు</div>
+    <div class="bm-body"><table><thead>${colH}</thead><tbody>${rows(bill.items||[],'var(--green)')}</tbody></table></div>
+    <div class="bm-sub-row normal"><span>Section 1 Subtotal</span><span>₹ ${(bill.normalTotal||0).toFixed(2)}</span></div>
+    <div class="bm-sec-gap"><span>─ ─ ─ ─ ─</span></div>
+    <div class="bm-sec-label leafy">🌿 Section 2: Leafy Vegetables – ఆకుకూరలు</div>
+    <div class="bm-body"><table><thead>${colH}</thead><tbody>${rows(bill.leafyItems||[],'var(--leafy)')}</tbody></table></div>
+    <div class="bm-sub-row leafy"><span>Section 2 Subtotal</span><span>₹ ${(bill.leafyTotal||0).toFixed(2)}</span></div>
+    ${totals}
+    <div class="bm-sign"><span>Receiver's Signature: _______________</span><span>Authorised Signature: _______________</span></div>
+  </div>`;
+}
+
+// ══ BACK TO EDIT ══════════════════════════════════════════════
+function goBackToEdit() {
+  showScreen('entry');
+  if (!currentBill) return;
+  document.getElementById('cust-name').value = currentBill.customerName !== 'Customer' ? currentBill.customerName : '';
+  document.getElementById('bill-date').value = currentBill.date || '';
+  selectLayout(currentBill.layout || 'paper');
+  (currentBill.items||[]).forEach(i => {
+    const uid = 'N' + i.no;
+    const q = document.getElementById('qty-'  + uid); if (q) q.value = i.qty  || '';
+    const r = document.getElementById('rate-' + uid); if (r) r.value = i.rate || '';
+    calcRow(uid, 'normal');
+  });
+  (currentBill.leafyItems||[]).forEach(i => {
+    const uid = 'L' + i.no;
+    const q = document.getElementById('qty-'  + uid); if (q) q.value = i.qty  || '';
+    const r = document.getElementById('rate-' + uid); if (r) r.value = i.rate || '';
+    calcRow(uid, 'leafy');
+  });
+  updateTotals();
+}
+
+// ══ SAVE BILL ═════════════════════════════════════════════════
+function saveBill() {
+  if (!currentBill) return;
+  if (billSaved) { showToast('✅ Already saved!'); return; }
+  const bills = loadBills();
+  bills.unshift(currentBill);
+  saveBills(bills.slice(0, 300));
+  billSaved = true;
+  const btn  = document.getElementById('btn-save');
+  const note = document.getElementById('save-note');
+  if (btn)  { btn.innerHTML = '✅ Saved!'; btn.style.background = '#edf7f1'; btn.style.color = 'var(--green)'; }
+  if (note) note.style.display = 'block';
+  showToast('✅ Bill saved to history!');
+}
+
+// ══ SAVE AS IMAGE ═════════════════════════════════════════════
+async function saveImg(fmt) {
+  const el  = document.getElementById('printable-bill');
+  if (!el) { showToast('⚠️ No bill to capture'); return; }
+  const btnId = fmt === 'jpg' ? 'btn-jpg' : 'btn-png';
+  const btn   = document.getElementById(btnId);
+  const lbl   = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Saving…';
+  try {
+    const canvas  = await html2canvas(el, { scale:2, useCORS:true, backgroundColor:'#fff', logging:false });
+    const mime    = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
+    const dataUrl = canvas.toDataURL(mime, fmt === 'jpg' ? 0.95 : 1.0);
+    const fname   = 'Bill_' + (currentBill?.billNumber || Date.now()) + '.' + fmt;
+    const a = document.createElement('a');
+    a.href = dataUrl; a.download = fname;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    showToast('✅ Saved: ' + fname);
+  } catch(e) { showToast('❌ Image save failed: ' + e.message); }
+  btn.disabled = false; btn.innerHTML = lbl;
+}
+
+// ══ HISTORY ══════════════════════════════════════════════════
+function loadHistory() {
+  const name = (document.getElementById('search-name')?.value || '').toLowerCase();
+  const date =  document.getElementById('search-date')?.value || '';
+  let bills = loadBills();
+  if (name) bills = bills.filter(b => (b.customerName||'').toLowerCase().includes(name));
+  if (date) bills = bills.filter(b => b.date === date);
+  const list = document.getElementById('bill-list');
+  if (!bills.length) {
+    list.innerHTML = `<div class="empty-state"><div class="es-icon">📭</div><h3>No bills found</h3><p>Bills you save will appear here.</p></div>`;
+    return;
+  }
+  list.innerHTML = bills.map(b => {
+    const nc = b.items?.length||0, lc = b.leafyItems?.length||0;
+    return `<div class="bill-card" onclick="openBill('${b.id}')">
+      <div class="bc-icon">${b.mode==='sell'?'💰':'🛒'}</div>
+      <div class="bc-info">
+        <h4>${esc(b.customerName||'Customer')}</h4>
+        <p>${b.billNumber||''} • ${fmtDate(b.date)} • ${b.mode==='sell'?'Sell':'Buy'}</p>
+        <p style="margin-top:2px;font-size:.7rem">🥕 ${nc} items | 🌿 ${lc} items</p>
+      </div>
+      <div class="bc-total">
+        ${b.grandTotal>0?'₹ '+parseFloat(b.grandTotal).toFixed(2):b.mode==='buy'?'Buy List':'—'}
+        <small>${nc+lc} items</small>
+      </div>
+      <button class="bc-del" onclick="delBill(event,'${b.id}')" title="Delete">🗑</button>
+    </div>`;
+  }).join('');
+}
+function openBill(id) {
+  const bill = loadBills().find(b => b.id === id);
+  if (!bill) return;
+  currentBill = bill;
+  billSaved   = true;   // already in history
+  renderPreview(bill);
+  // Mark save button as already saved
+  const btn = document.getElementById('btn-save');
+  if (btn) { btn.innerHTML = '✅ Saved!'; btn.style.background = '#edf7f1'; btn.style.color = 'var(--green)'; }
+  const note = document.getElementById('save-note');
+  if (note) note.style.display = 'block';
+  showScreen('preview');
+}
+function delBill(e, id) {
+  e.stopPropagation();
+  openModal('🗑️ Delete Bill', 'Are you sure you want to permanently delete this bill?', () => {
+    saveBills(loadBills().filter(b => b.id !== id));
+    closeModal(); showToast('🗑️ Bill deleted'); loadHistory();
+  });
+}
+function clearSearch() {
+  document.getElementById('search-name').value = '';
+  document.getElementById('search-date').value = '';
+  loadHistory();
+}
+
+// ══ MANAGE ITEMS ══════════════════════════════════════════════
+function renderItemsList() {
+  const q   = (document.getElementById('item-search')?.value || '').toLowerCase();
+  const all = loadItems();
+  const filtered = q ? all.filter(i => i.tel.toLowerCase().includes(q) || (i.eng||'').toLowerCase().includes(q)) : all;
+  const norm = getNormal(filtered), leaf = getLeafy(filtered);
+
+  // counts
+  const totalNorm = getNormal(all).length, totalLeaf = getLeafy(all).length;
+  document.getElementById('item-count').textContent  = `${all.length} items total`;
+  document.getElementById('n-item-count').textContent = `${totalNorm} item${totalNorm!==1?'s':''}`;
+  document.getElementById('l-item-count').textContent = `${totalLeaf} item${totalLeaf!==1?'s':''}`;
+
+  const buildRows = (items, sec) => {
+    if (!items.length) return `<div class="empty-state" style="padding:26px 20px"><p style="color:var(--muted);font-size:.9rem">No items yet. Add one above!</p></div>`;
+    const bg  = sec === 'leafy' ? '#e8f5f2' : '#edf7f1';
+    const col = sec === 'leafy' ? 'var(--leafy)' : 'var(--green)';
+    return items.map(i => `
+      <div class="manage-item-row" id="mrow-${i.no}">
+        <div class="mi-no" style="background:${bg};color:${col}">${i.no}</div>
+        <div class="mi-names">
+          <div class="mi-tel">${esc(i.tel)}</div>
+          ${i.eng ? `<div class="mi-eng">${esc(i.eng)}</div>` : ''}
+        </div>
+        <span class="mi-badge ${i.orig?(sec==='leafy'?'leafy':'orig'):'custom'}">${i.orig?'Original':'Custom'}</span>
+        <div class="mi-actions">
+          <button class="mi-btn mi-btn-edit"
+            onclick="openEditModal(${i.no},'${escA(i.tel)}','${escA(i.eng||'')}','${sec}')">
+            ✏️ <span>Edit</span>
+          </button>
+          <button class="mi-btn mi-btn-del" onclick="confirmDelItem(${i.no},'${escA(i.tel)}')">
+            🗑️ <span>Delete</span>
+          </button>
+        </div>
+      </div>`).join('');
+  };
+  document.getElementById('list-normal').innerHTML = buildRows(norm, 'normal');
+  document.getElementById('list-leafy').innerHTML  = buildRows(leaf, 'leafy');
+}
+
+// ── Add item ──────────────────────────────────────────────────
+function addItem() {
+  const noRaw  = document.getElementById('add-no').value.trim();
+  const sec    = document.getElementById('add-section').value;
+  const tel    = document.getElementById('add-tel').value.trim();
+  const eng    = document.getElementById('add-eng').value.trim();
+  if (!noRaw) { showToast('⚠️ Serial number is required!'); document.getElementById('add-no').focus(); return; }
+  if (!tel)   { showToast('⚠️ Telugu name is required!');   document.getElementById('add-tel').focus(); return; }
+  let displayNo = parseInt(noRaw, 10);
+  if (isNaN(displayNo) || displayNo < 1) { showToast('⚠️ Serial must be a positive number!'); return; }
+  // Compute actual storage no
+  let actualNo = sec === 'leafy'
+    ? (displayNo < 100 ? 100 + displayNo : displayNo)
+    : Math.min(displayNo, 99);
+  const all = loadItems();
+  if (all.some(i => i.no === actualNo)) {
+    const ex = all.find(i => i.no === actualNo);
+    showToast(`⚠️ Serial ${displayNo} already used by: ${ex.tel}`); return;
+  }
+  all.push({ no: actualNo, tel, eng, orig: false });
+  saveItems(all);
+  clearAddForm();
+  renderItemsList();
+  showToast('✅ Item added!');
+  setTimeout(() => {
+    const el = document.getElementById('mrow-' + actualNo);
+    if (el) el.scrollIntoView({ behavior:'smooth', block:'center' });
+  }, 150);
+}
+function clearAddForm() {
+  document.getElementById('add-no').value  = '';
+  document.getElementById('add-tel').value = '';
+  document.getElementById('add-eng').value = '';
+}
+
+// ── Edit item ─────────────────────────────────────────────────
+function openEditModal(no, tel, eng, sec) {
+  document.getElementById('edit-id').value      = no;
+  document.getElementById('edit-no').value      = sec === 'leafy' && no >= 100 && no < 200 ? no - 100 : no;
+  document.getElementById('edit-section').value = sec;
+  document.getElementById('edit-tel').value     = tel;
+  document.getElementById('edit-eng').value     = eng;
+  document.getElementById('edit-modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('edit-tel').focus(), 100);
+}
+function closeEditModal() { document.getElementById('edit-modal').style.display = 'none'; }
+
+function saveEdit() {
+  const oldNo  = parseInt(document.getElementById('edit-id').value, 10);
+  const noRaw  = document.getElementById('edit-no').value.trim();
+  const sec    = document.getElementById('edit-section').value;
+  const tel    = document.getElementById('edit-tel').value.trim();
+  const eng    = document.getElementById('edit-eng').value.trim();
+  if (!noRaw) { showToast('⚠️ Serial number is required!'); return; }
+  if (!tel)   { showToast('⚠️ Telugu name is required!');   return; }
+  let displayNo = parseInt(noRaw, 10);
+  if (isNaN(displayNo) || displayNo < 1) { showToast('⚠️ Serial must be positive!'); return; }
+  let actualNo = sec === 'leafy'
+    ? (displayNo < 100 ? 100 + displayNo : displayNo)
+    : Math.min(displayNo, 99);
+  const all = loadItems();
+  if (actualNo !== oldNo && all.some(i => i.no === actualNo)) {
+    const ex = all.find(i => i.no === actualNo);
+    showToast(`⚠️ Serial ${displayNo} already used by: ${ex.tel}`); return;
+  }
+  const idx = all.findIndex(i => i.no === oldNo);
+  if (idx !== -1) all[idx] = { ...all[idx], no: actualNo, tel, eng };
+  saveItems(all);
+  closeEditModal();
+  renderItemsList();
+  showToast('✅ Item updated!');
+}
+
+// ── Delete item ───────────────────────────────────────────────
+function confirmDelItem(no, tel) {
+  openModal('🗑️ Delete Item', `Are you sure you want to delete "${tel}"?\nThis cannot be undone.`, () => {
+    const all = loadItems().filter(i => i.no !== no);
+    saveItems(all);
+    closeModal();
+    renderItemsList();
+    showToast('🗑️ Item deleted');
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement?.id === 'add-tel')  addItem();
+  if (e.key === 'Enter' && document.activeElement?.id === 'edit-tel') saveEdit();
+});
+
+// ══ MODAL ════════════════════════════════════════════════════
+function openModal(title, msg, cb) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-msg').textContent   = msg;
+  document.getElementById('modal-confirm').onclick   = cb;
+  document.getElementById('modal').style.display = 'flex';
+}
+function closeModal() { document.getElementById('modal').style.display = 'none'; }
+function closePngModal() { document.getElementById('png-modal').style.display = 'none'; }
+
+// ══ UTILS ════════════════════════════════════════════════════
+function genBillNo() {
+  const n = new Date();
+  return `SBV-${n.getFullYear().toString().slice(-2)}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}-${String(Math.floor(Math.random()*999)+1).padStart(3,'0')}`;
+}
+function fmtDate(d) {
+  if (!d) return '';
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+let toastT;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+}
+function esc(s)  { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escA(s) { return (s||'').replace(/'/g,'&#39;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
