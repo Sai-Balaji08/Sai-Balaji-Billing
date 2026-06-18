@@ -6,6 +6,9 @@
 <title>Sri Sai Balaji Vegetables – Billing System</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -279,6 +282,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 <div id="toast"></div>
 
+<!-- Sync status banner -->
+<div id="sync-banner" style="background:#fff8e1;border-bottom:2px solid #f0b429;padding:10px 20px;text-align:center;font-size:.85rem;font-weight:600;color:#7a5800;display:none;">
+  <span id="sync-msg">⏳ Connecting to shared database…</span>
+</div>
+
 <!-- Confirm Modal -->
 <div id="modal" class="modal-overlay" style="display:none">
   <div class="modal-box">
@@ -536,11 +544,29 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 <!-- ════════════════════════ JAVASCRIPT ════════════════════════ -->
 <script>
-// ══ STORAGE KEYS ══════════════════════════════════════════════
-const LS_ITEMS = 'sbv_items_v2';
-const LS_BILLS = 'sbv_bills_v2';
+// ══════════════════════════════════════════════════════════════
+//  🔥 FIREBASE CONFIG
+//  Fill in YOUR values from Firebase Console after setup.
+//  See the README / setup guide below for instructions.
+// ══════════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyClIp-cCyxmakRZ6wfja-FcpEcya6yA4e0",
+  authDomain:        "sbv-billing.firebaseapp.com",
+  databaseURL:       "https://sbv-billing-default-rtdb.firebaseio.com",
+  projectId:         "sbv-billing",
+  storageBucket:     "sbv-billing.firebasestorage.app",
+  messagingSenderId: "638867181768",
+  appId:             "1:638867181768:web:8c661cf4670b13332615fd"
+};
+// ══════════════════════════════════════════════════════════════
 
-// ══ DEFAULT ITEM DATA ══════════════════════════════════════════
+// ── Detect if config has been filled in ──────────────────────
+const FB_CONFIGURED = !FIREBASE_CONFIG.apiKey.includes('PASTE_YOUR');
+
+let fbDB  = null;
+let fbOk  = false;   // true once Firebase is connected & data loaded
+
+// ── Default item data ─────────────────────────────────────────
 const DEF_NORMAL = [
   {no:1,tel:'టమాట',eng:'Tomato'},{no:2,tel:'క్యారెట్',eng:'Carrot'},
   {no:3,tel:'బీట్రూట్',eng:'Beetroot'},{no:4,tel:'క్యాబేజీ',eng:'Cabbage'},
@@ -569,38 +595,145 @@ const DEF_LEAFY = [
   {no:109,tel:'చుక్కకూర',eng:'Dill Greens'},{no:110,tel:'బచ్చలి కూర',eng:'Malabar Spinach'},
   {no:111,tel:'ఉలిపొరక',eng:'Spring Onion'},{no:112,tel:'అకుకూరలు',eng:'Mixed Leafy Greens'},
 ];
+const DEF_ALL = [...DEF_NORMAL, ...DEF_LEAFY].map(i => ({...i, orig:true}));
 
-// ══ STATE ══════════════════════════════════════════════════════
-let currentMode = 'sell', currentLayout = 'paper', currentBill = null, billSaved = false;
+// ── In-memory cache (synced from Firebase / localStorage) ─────
+let cachedItems = [...DEF_ALL];
+let cachedBills = [];
 
-// ══ ITEMS — load from localStorage or defaults ════════════════
-function loadItems() {
+// ── Local-storage keys (fallback when Firebase not configured) ─
+const LS_ITEMS = 'sbv_items_v2';
+const LS_BILLS = 'sbv_bills_v2';
+
+// ══════════════════════════════════════════════════════════════
+//  STORAGE LAYER — Firebase if configured, localStorage otherwise
+// ══════════════════════════════════════════════════════════════
+function loadItems() { return cachedItems; }
+function loadBills() { return cachedBills; }
+
+function saveItems(arr) {
+  cachedItems = arr;
+  if (FB_CONFIGURED && fbDB) {
+    // Convert array → keyed object for Firebase
+    const obj = {};
+    arr.forEach(i => { obj['n' + i.no] = i; });
+    fbDB.ref('sbv/items').set(obj).catch(e => console.error('FB items save:', e));
+  } else {
+    localStorage.setItem(LS_ITEMS, JSON.stringify(arr));
+  }
+}
+
+function saveBills(arr) {
+  cachedBills = arr;
+  if (FB_CONFIGURED && fbDB) {
+    const obj = {};
+    arr.forEach(b => { obj[b.id.replace(/[.#$[\]]/g,'-')] = b; });
+    fbDB.ref('sbv/bills').set(obj).catch(e => console.error('FB bills save:', e));
+  } else {
+    localStorage.setItem(LS_BILLS, JSON.stringify(arr));
+  }
+}
+
+// ── Init Firebase & set up real-time listeners ────────────────
+function initFirebase() {
+  if (!FB_CONFIGURED) {
+    // Not configured → use localStorage, show setup reminder once
+    showBanner('⚠️ Using local storage only. See setup guide to enable sharing.', '#fff8e1', '#7a5800');
+    setTimeout(() => hideBanner(), 6000);
+    loadFromLocalStorage();
+    return;
+  }
+
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    fbDB = firebase.database();
+
+    showBanner('⏳ Connecting to shared database…', '#fff8e1', '#7a5800');
+
+    // ── Items listener (real-time) ────────────────────────────
+    fbDB.ref('sbv/items').on('value', snap => {
+      const val = snap.val();
+      if (val && Object.keys(val).length > 0) {
+        cachedItems = Object.values(val).sort((a,b) => (a.no||0)-(b.no||0));
+      } else {
+        // First ever run — seed defaults into Firebase
+        const obj = {};
+        DEF_ALL.forEach(i => { obj['n' + i.no] = i; });
+        fbDB.ref('sbv/items').set(obj);
+        cachedItems = [...DEF_ALL];
+      }
+      // Refresh items screen if open
+      if (document.getElementById('screen-items')?.classList.contains('active')) {
+        renderItemsList();
+      }
+    }, err => {
+      console.error('FB items error:', err);
+      showBanner('❌ Firebase error: ' + err.message, '#fdf0ee', '#c0392b');
+      loadFromLocalStorage(); // graceful fallback
+    });
+
+    // ── Bills listener (real-time) ────────────────────────────
+    fbDB.ref('sbv/bills').on('value', snap => {
+      const val = snap.val();
+      cachedBills = val
+        ? Object.values(val).sort((a,b) => new Date(b.createdAt||0) - new Date(a.createdAt||0))
+        : [];
+      fbOk = true;
+      hideBanner();
+      // Refresh history screen if open
+      if (document.getElementById('screen-history')?.classList.contains('active')) {
+        loadHistory();
+      }
+    }, err => {
+      console.error('FB bills error:', err);
+    });
+
+  } catch(e) {
+    console.error('Firebase init failed:', e);
+    showBanner('❌ Firebase init failed. Using local storage.', '#fdf0ee', '#c0392b');
+    setTimeout(() => hideBanner(), 5000);
+    loadFromLocalStorage();
+  }
+}
+
+function loadFromLocalStorage() {
   try {
     const s = localStorage.getItem(LS_ITEMS);
-    if (s) return JSON.parse(s);
-  } catch(e) {}
-  // First run — seed defaults
-  const def = [...DEF_NORMAL, ...DEF_LEAFY].map(i => ({ ...i, orig: true }));
-  localStorage.setItem(LS_ITEMS, JSON.stringify(def));
-  return def;
+    cachedItems = s ? JSON.parse(s) : [...DEF_ALL];
+  } catch(e) { cachedItems = [...DEF_ALL]; }
+  try {
+    cachedBills = JSON.parse(localStorage.getItem(LS_BILLS) || '[]');
+  } catch(e) { cachedBills = []; }
 }
-function saveItems(arr) {
-  localStorage.setItem(LS_ITEMS, JSON.stringify(arr));
-}
-function getNormal(arr) { return arr.filter(i => i.no < 100).sort((a,b) => a.no - b.no); }
-function getLeafy(arr)  { return arr.filter(i => i.no >= 100).sort((a,b) => a.no - b.no); }
 
-// ══ BILLS ══════════════════════════════════════════════════════
-function loadBills() {
-  try { return JSON.parse(localStorage.getItem(LS_BILLS) || '[]'); } catch { return []; }
+function showBanner(msg, bg, color) {
+  const b = document.getElementById('sync-banner');
+  const m = document.getElementById('sync-msg');
+  if (!b || !m) return;
+  m.textContent   = msg;
+  b.style.background   = bg;
+  b.style.color        = color;
+  b.style.borderColor  = color;
+  b.style.display      = 'block';
 }
-function saveBills(arr) { localStorage.setItem(LS_BILLS, JSON.stringify(arr)); }
+function hideBanner() {
+  const b = document.getElementById('sync-banner');
+  if (b) b.style.display = 'none';
+}
+
+// ══ HELPERS ══════════════════════════════════════════════════
+function getNormal(arr) { return arr.filter(i => i.no < 100).sort((a,b) => a.no-b.no); }
+function getLeafy(arr)  { return arr.filter(i => i.no >= 100).sort((a,b) => a.no-b.no); }
+
+// ══ STATE ══════════════════════════════════════════════════════
+let currentMode='sell', currentLayout='paper', currentBill=null, billSaved=false;
 
 // ══ INIT ══════════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('today-date').textContent =
-    new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+    new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   document.getElementById('bill-date').value = new Date().toISOString().slice(0,10);
+  initFirebase();
 });
 
 // ══ NAVIGATION ════════════════════════════════════════════════
@@ -614,8 +747,8 @@ function showScreen(id) {
 
 // ══ MODE START ════════════════════════════════════════════════
 function startMode(mode) {
-  currentMode = mode; billSaved = false;
-  const isSell = mode === 'sell';
+  currentMode=mode; billSaved=false;
+  const isSell = mode==='sell';
   document.getElementById('entry-title').textContent = isSell ? 'New Sell Bill' : 'New Buy List';
   document.getElementById('entry-sub').textContent   = isSell
     ? 'Enter quantities & rates. Totals auto-calculate per section.'
@@ -627,16 +760,16 @@ function startMode(mode) {
   showScreen('entry');
 }
 
-// ══ BUILD TABLES ═══════════════════════════════════════════════
+// ══ BUILD TABLES ══════════════════════════════════════════════
 function thRow(cls) {
   return `<th class="${cls}">No.</th><th class="${cls}">Item (Telugu)</th><th class="${cls}">English</th>
           <th class="${cls}" style="width:68px">Qty</th>
           <th class="${cls}" style="width:68px">Rate ₹</th>
           <th class="${cls}" style="width:76px">Amount ₹</th>`;
 }
-function itemRow(item, sec) {
-  const uid = (sec === 'leafy' ? 'L' : 'N') + item.no;
-  const ph  = currentMode === 'sell' ? 'req.' : 'opt.';
+function itemRow(item,sec) {
+  const uid=(sec==='leafy'?'L':'N')+item.no;
+  const ph=currentMode==='sell'?'req.':'opt.';
   return `<tr id="row-${uid}">
     <td style="text-align:center;font-size:.72rem;color:var(--muted)">${item.no}</td>
     <td><div class="item-name">${esc(item.tel)}</div></td>
@@ -649,136 +782,127 @@ function itemRow(item, sec) {
   </tr>`;
 }
 function buildTables() {
-  const all = loadItems();
-  document.getElementById('n-thead').innerHTML = thRow('th-normal');
-  document.getElementById('n-tbody').innerHTML = getNormal(all).map(i => itemRow(i,'normal')).join('');
-  document.getElementById('l-thead').innerHTML = thRow('th-leafy');
-  document.getElementById('l-tbody').innerHTML = getLeafy(all).map(i => itemRow(i,'leafy')).join('');
+  const all=loadItems();
+  document.getElementById('n-thead').innerHTML=thRow('th-normal');
+  document.getElementById('n-tbody').innerHTML=getNormal(all).map(i=>itemRow(i,'normal')).join('');
+  document.getElementById('l-thead').innerHTML=thRow('th-leafy');
+  document.getElementById('l-tbody').innerHTML=getLeafy(all).map(i=>itemRow(i,'leafy')).join('');
 }
 
 // ══ CALCULATION ════════════════════════════════════════════════
-function calcRow(uid, sec) {
-  const q = parseFloat(document.getElementById('qty-' + uid)?.value)  || 0;
-  const r = parseFloat(document.getElementById('rate-' + uid)?.value) || 0;
-  const el = document.getElementById('amt-' + uid);
-  if (!el) return;
-  if (q > 0 && r > 0) { el.textContent = '₹ ' + (q*r).toFixed(2); el.style.opacity = '1'; }
-  else                 { el.textContent = '—'; el.style.opacity = '.4'; }
+function calcRow(uid,sec) {
+  const q=parseFloat(document.getElementById('qty-'+uid)?.value)||0;
+  const r=parseFloat(document.getElementById('rate-'+uid)?.value)||0;
+  const el=document.getElementById('amt-'+uid);
+  if(!el) return;
+  if(q>0&&r>0){el.textContent='₹ '+(q*r).toFixed(2);el.style.opacity='1';}
+  else{el.textContent='—';el.style.opacity='.4';}
   updateTotals();
 }
-function secSum(items, prefix) {
-  return items.reduce((s, i) => {
-    const q = parseFloat(document.getElementById('qty-'  + prefix + i.no)?.value) || 0;
-    const r = parseFloat(document.getElementById('rate-' + prefix + i.no)?.value) || 0;
-    return s + (q > 0 && r > 0 ? q * r : 0);
-  }, 0);
+function secSum(items,prefix) {
+  return items.reduce((s,i)=>{
+    const q=parseFloat(document.getElementById('qty-'+prefix+i.no)?.value)||0;
+    const r=parseFloat(document.getElementById('rate-'+prefix+i.no)?.value)||0;
+    return s+(q>0&&r>0?q*r:0);
+  },0);
 }
 function updateTotals() {
-  const all = loadItems();
-  const n = secSum(getNormal(all), 'N');
-  const l = secSum(getLeafy(all),  'L');
-  const g = n + l;
-  const f = v => '₹ ' + v.toFixed(2);
-  document.getElementById('n-sub-hdr').textContent  = f(n);
-  document.getElementById('n-subtotal').textContent = f(n);
-  document.getElementById('l-sub-hdr').textContent  = f(l);
-  document.getElementById('l-subtotal').textContent = f(l);
-  document.getElementById('sum-normal').textContent = f(n);
-  document.getElementById('sum-leafy').textContent  = f(l);
-  document.getElementById('sum-grand').textContent  = f(g);
+  const all=loadItems();
+  const n=secSum(getNormal(all),'N'), l=secSum(getLeafy(all),'L'), g=n+l;
+  const f=v=>'₹ '+v.toFixed(2);
+  document.getElementById('n-sub-hdr').textContent=f(n);
+  document.getElementById('n-subtotal').textContent=f(n);
+  document.getElementById('l-sub-hdr').textContent=f(l);
+  document.getElementById('l-subtotal').textContent=f(l);
+  document.getElementById('sum-normal').textContent=f(n);
+  document.getElementById('sum-leafy').textContent=f(l);
+  document.getElementById('sum-grand').textContent=f(g);
 }
 function clearAll() {
-  const all = loadItems();
-  [...getNormal(all).map(i=>['N',i]), ...getLeafy(all).map(i=>['L',i])].forEach(([p,i]) => {
-    const uid = p + i.no;
-    const q = document.getElementById('qty-'  + uid);
-    const r = document.getElementById('rate-' + uid);
-    const a = document.getElementById('amt-'  + uid);
-    if (q) q.value = ''; if (r) r.value = '';
-    if (a) { a.textContent = '—'; a.style.opacity = '.4'; }
+  const all=loadItems();
+  [...getNormal(all).map(i=>['N',i]),...getLeafy(all).map(i=>['L',i])].forEach(([p,i])=>{
+    const uid=p+i.no;
+    const q=document.getElementById('qty-'+uid); if(q) q.value='';
+    const r=document.getElementById('rate-'+uid); if(r) r.value='';
+    const a=document.getElementById('amt-'+uid); if(a){a.textContent='—';a.style.opacity='.4';}
   });
   updateTotals();
 }
 
 // ══ COLLECT ════════════════════════════════════════════════════
-function collectSec(items, prefix) {
-  return items.reduce((acc, item) => {
-    const uid  = prefix + item.no;
-    const qty  = document.getElementById('qty-'  + uid)?.value?.trim();
-    const rate = document.getElementById('rate-' + uid)?.value?.trim();
-    if (!qty || qty === '0') return acc;
-    const q = parseFloat(qty)||0, r = parseFloat(rate)||0;
-    acc.push({ no:item.no, name:item.tel, eng:item.eng||'', qty, rate:rate||'',
-               amount:(q>0&&r>0) ? (q*r).toFixed(2) : '' });
+function collectSec(items,prefix) {
+  return items.reduce((acc,item)=>{
+    const uid=prefix+item.no;
+    const qty=document.getElementById('qty-'+uid)?.value?.trim();
+    const rate=document.getElementById('rate-'+uid)?.value?.trim();
+    if(!qty||qty==='0') return acc;
+    const q=parseFloat(qty)||0, r=parseFloat(rate)||0;
+    acc.push({no:item.no,name:item.tel,eng:item.eng||'',qty,rate:rate||'',amount:(q>0&&r>0)?(q*r).toFixed(2):''});
     return acc;
-  }, []);
+  },[]);
 }
 
 // ══ FINISH BILL ════════════════════════════════════════════════
 function finishBill() {
-  const all     = loadItems();
-  const nItems  = collectSec(getNormal(all), 'N');
-  const lItems  = collectSec(getLeafy(all),  'L');
-  if (!nItems.length && !lItems.length) { showToast('⚠️ Enter at least one item quantity!'); return; }
-  if (currentMode === 'sell') {
-    const miss = [...nItems, ...lItems].find(i => !i.rate);
-    if (miss) { showToast('⚠️ Rate required for Sell: ' + miss.name); return; }
+  const all=loadItems();
+  const nItems=collectSec(getNormal(all),'N');
+  const lItems=collectSec(getLeafy(all),'L');
+  if(!nItems.length&&!lItems.length){showToast('⚠️ Enter at least one item quantity!');return;}
+  if(currentMode==='sell'){
+    const miss=[...nItems,...lItems].find(i=>!i.rate);
+    if(miss){showToast('⚠️ Rate required for Sell: '+miss.name);return;}
   }
-  const nT = nItems.reduce((s,i) => s + (parseFloat(i.amount)||0), 0);
-  const lT = lItems.reduce((s,i) => s + (parseFloat(i.amount)||0), 0);
-  currentBill = {
-    id:           'bill-' + Date.now(),
-    billNumber:   genBillNo(),
-    customerName: document.getElementById('cust-name').value.trim() || 'Customer',
-    date:         document.getElementById('bill-date').value,
-    mode:         currentMode,
-    layout:       currentLayout,
-    items:        nItems,
-    leafyItems:   lItems,
-    normalTotal:  nT,
-    leafyTotal:   lT,
-    grandTotal:   nT + lT,
-    createdAt:    new Date().toISOString()
+  const nT=nItems.reduce((s,i)=>s+(parseFloat(i.amount)||0),0);
+  const lT=lItems.reduce((s,i)=>s+(parseFloat(i.amount)||0),0);
+  currentBill={
+    id:'bill-'+Date.now(),
+    billNumber:genBillNo(),
+    customerName:document.getElementById('cust-name').value.trim()||'Customer',
+    date:document.getElementById('bill-date').value,
+    mode:currentMode, layout:currentLayout,
+    items:nItems, leafyItems:lItems,
+    normalTotal:nT, leafyTotal:lT, grandTotal:nT+lT,
+    createdAt:new Date().toISOString()
   };
-  billSaved = false;
+  billSaved=false;
   renderPreview(currentBill);
   showScreen('preview');
 }
 
 // ══ LAYOUT ════════════════════════════════════════════════════
 function selectLayout(l) {
-  currentLayout = l;
-  document.getElementById('lay-paper').classList.toggle('selected', l === 'paper');
-  document.getElementById('lay-modern').classList.toggle('selected', l === 'modern');
+  currentLayout=l;
+  document.getElementById('lay-paper').classList.toggle('selected',l==='paper');
+  document.getElementById('lay-modern').classList.toggle('selected',l==='modern');
 }
 
 // ══ RENDER PREVIEW ════════════════════════════════════════════
 function renderPreview(bill) {
-  const btn  = document.getElementById('btn-save');
-  const note = document.getElementById('save-note');
-  if (btn)  { btn.disabled = false; btn.innerHTML = '💾 Save to History'; btn.style.cssText = ''; }
-  if (note) note.style.display = 'none';
-  document.getElementById('btn-jpg').disabled = false;
-  document.getElementById('btn-png').disabled = false;
-  document.getElementById('bill-out').innerHTML =
-    bill.layout === 'paper' ? paperBill(bill) : modernBill(bill);
+  const btn=document.getElementById('btn-save');
+  const note=document.getElementById('save-note');
+  if(btn){btn.disabled=false;btn.innerHTML='💾 Save to History';btn.style.cssText='';}
+  if(note) note.style.display='none';
+  document.getElementById('btn-jpg').disabled=false;
+  document.getElementById('btn-png').disabled=false;
+  document.getElementById('bill-out').innerHTML=
+    bill.layout==='paper'?paperBill(bill):modernBill(bill);
 }
 
 // ── Paper Bill ────────────────────────────────────────────────
 function paperBill(bill) {
-  const isSell = bill.mode === 'sell';
-  const rows = items => items.length
-    ? items.map(i => `<tr><td class="c">${i.no}</td><td>${esc(i.name)}</td>
-        <td class="c">${i.qty}</td>
-        <td class="r">${i.rate?'₹'+i.rate:''}</td>
-        <td class="r">${i.amount?'₹'+i.amount:''}</td></tr>`).join('')
-    : '<tr><td colspan="5" style="text-align:center;color:#bbb;padding:5px;font-size:.74rem">— No items —</td></tr>';
-  const hdr = `<tr><th style="width:28px">No.</th><th>PARTICULARS</th>
+  const isSell=bill.mode==='sell';
+  const rows=items=>items.length
+    ?items.map(i=>`<tr><td class="c">${i.no}</td><td>${esc(i.name)}</td>
+      <td class="c">${i.qty}</td>
+      <td class="r">${i.rate?'₹'+i.rate:''}</td>
+      <td class="r">${i.amount?'₹'+i.amount:''}</td></tr>`).join('')
+    :'<tr><td colspan="5" style="text-align:center;color:#bbb;padding:5px;font-size:.74rem">— No items —</td></tr>';
+  const hdr=`<tr><th style="width:28px">No.</th><th>PARTICULARS</th>
     <th style="width:46px">Qty.</th><th style="width:54px">Rate</th><th style="width:64px">Amount</th></tr>`;
-  const totals = isSell ? `
+  const totals=isSell?`
     <tr class="bp-sub"><td colspan="4">కూరగాయల మొత్తం (Normal Total)</td><td class="r">₹${(bill.normalTotal||0).toFixed(2)}</td></tr>
     <tr class="bp-sub leafy"><td colspan="4">ఆకుకూరల మొత్తం (Leafy Total)</td><td class="r">₹${(bill.leafyTotal||0).toFixed(2)}</td></tr>
-    <tr class="bp-grand"><td colspan="4">మొత్తం (GRAND TOTAL)</td><td class="r">₹${(bill.grandTotal||0).toFixed(2)}</td></tr>` : '';
+    <tr class="bp-grand"><td colspan="4">మొత్తం (GRAND TOTAL)</td><td class="r">₹${(bill.grandTotal||0).toFixed(2)}</td></tr>`:'';
   return `<div class="bill-paper" id="printable-bill">
     <div class="bp-header">
       <div class="bp-deity">🕉️</div>
@@ -802,24 +926,24 @@ function paperBill(bill) {
 
 // ── Modern Bill ───────────────────────────────────────────────
 function modernBill(bill) {
-  const isSell = bill.mode === 'sell';
-  const colH = `<tr><th>#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>`;
-  const rows = (items, col) => items.length
-    ? items.map(i => `<tr>
-        <td style="color:var(--muted);font-size:.75rem">${i.no}</td>
-        <td><strong style="font-family:'Noto Sans Telugu',sans-serif">${esc(i.name)}</strong><br>
-            <small style="color:var(--muted)">${esc(i.eng||'')}</small></td>
-        <td class="r">${i.qty}</td>
-        <td class="r">${i.rate?'₹ '+i.rate:'—'}</td>
-        <td class="r" style="font-weight:700;color:${col}">${i.amount?'₹ '+i.amount:'—'}</td>
-      </tr>`).join('')
-    : '<tr><td colspan="5" style="text-align:center;color:#bbb;padding:10px;font-size:.82rem">— No items —</td></tr>';
-  const totals = isSell ? `
+  const isSell=bill.mode==='sell';
+  const colH=`<tr><th>#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>`;
+  const rows=(items,col)=>items.length
+    ?items.map(i=>`<tr>
+      <td style="color:var(--muted);font-size:.75rem">${i.no}</td>
+      <td><strong style="font-family:'Noto Sans Telugu',sans-serif">${esc(i.name)}</strong><br>
+          <small style="color:var(--muted)">${esc(i.eng||'')}</small></td>
+      <td class="r">${i.qty}</td>
+      <td class="r">${i.rate?'₹ '+i.rate:'—'}</td>
+      <td class="r" style="font-weight:700;color:${col}">${i.amount?'₹ '+i.amount:'—'}</td>
+    </tr>`).join('')
+    :'<tr><td colspan="5" style="text-align:center;color:#bbb;padding:10px;font-size:.82rem">— No items —</td></tr>';
+  const totals=isSell?`
     <div class="bm-totals">
       <div class="bm-tline"><span class="btl">🥕 Normal Vegetables</span><span class="btv" style="color:var(--green)">₹ ${(bill.normalTotal||0).toFixed(2)}</span></div>
       <div class="bm-tline"><span class="btl">🌿 Leafy Vegetables</span><span class="btv" style="color:var(--leafy)">₹ ${(bill.leafyTotal||0).toFixed(2)}</span></div>
       <div class="bm-tline grand"><span class="btl">Grand Total – మొత్తం</span><span class="btv">₹ ${(bill.grandTotal||0).toFixed(2)}</span></div>
-    </div>` : `<div class="bm-totals"><span style="color:var(--muted);font-size:.86rem">${(bill.items?.length||0)+(bill.leafyItems?.length||0)} items recorded</span></div>`;
+    </div>`:`<div class="bm-totals"><span style="color:var(--muted);font-size:.86rem">${(bill.items?.length||0)+(bill.leafyItems?.length||0)} items recorded</span></div>`;
   return `<div class="bill-modern" id="printable-bill">
     <div class="bm-header">
       <div style="opacity:.75;margin-bottom:3px;font-size:.93rem">🕉️ శ్రీ సాయి బాలాజీ వెజిటబుల్స్</div>
@@ -846,75 +970,75 @@ function modernBill(bill) {
 // ══ BACK TO EDIT ══════════════════════════════════════════════
 function goBackToEdit() {
   showScreen('entry');
-  if (!currentBill) return;
-  document.getElementById('cust-name').value = currentBill.customerName !== 'Customer' ? currentBill.customerName : '';
-  document.getElementById('bill-date').value = currentBill.date || '';
-  selectLayout(currentBill.layout || 'paper');
-  (currentBill.items||[]).forEach(i => {
-    const uid = 'N' + i.no;
-    const q = document.getElementById('qty-'  + uid); if (q) q.value = i.qty  || '';
-    const r = document.getElementById('rate-' + uid); if (r) r.value = i.rate || '';
-    calcRow(uid, 'normal');
+  if(!currentBill) return;
+  document.getElementById('cust-name').value=currentBill.customerName!=='Customer'?currentBill.customerName:'';
+  document.getElementById('bill-date').value=currentBill.date||'';
+  selectLayout(currentBill.layout||'paper');
+  (currentBill.items||[]).forEach(i=>{
+    const uid='N'+i.no;
+    const q=document.getElementById('qty-'+uid); if(q) q.value=i.qty||'';
+    const r=document.getElementById('rate-'+uid); if(r) r.value=i.rate||'';
+    calcRow(uid,'normal');
   });
-  (currentBill.leafyItems||[]).forEach(i => {
-    const uid = 'L' + i.no;
-    const q = document.getElementById('qty-'  + uid); if (q) q.value = i.qty  || '';
-    const r = document.getElementById('rate-' + uid); if (r) r.value = i.rate || '';
-    calcRow(uid, 'leafy');
+  (currentBill.leafyItems||[]).forEach(i=>{
+    const uid='L'+i.no;
+    const q=document.getElementById('qty-'+uid); if(q) q.value=i.qty||'';
+    const r=document.getElementById('rate-'+uid); if(r) r.value=i.rate||'';
+    calcRow(uid,'leafy');
   });
   updateTotals();
 }
 
 // ══ SAVE BILL ═════════════════════════════════════════════════
 function saveBill() {
-  if (!currentBill) return;
-  if (billSaved) { showToast('✅ Already saved!'); return; }
-  const bills = loadBills();
+  if(!currentBill) return;
+  if(billSaved){showToast('✅ Already saved!');return;}
+  const bills=loadBills();
   bills.unshift(currentBill);
-  saveBills(bills.slice(0, 300));
-  billSaved = true;
-  const btn  = document.getElementById('btn-save');
-  const note = document.getElementById('save-note');
-  if (btn)  { btn.innerHTML = '✅ Saved!'; btn.style.background = '#edf7f1'; btn.style.color = 'var(--green)'; }
-  if (note) note.style.display = 'block';
-  showToast('✅ Bill saved to history!');
+  saveBills(bills.slice(0,300));
+  billSaved=true;
+  const btn=document.getElementById('btn-save');
+  const note=document.getElementById('save-note');
+  if(btn){btn.innerHTML='✅ Saved!';btn.style.background='#edf7f1';btn.style.color='var(--green)';}
+  if(note) note.style.display='block';
+  showToast('✅ Bill saved' + (FB_CONFIGURED ? ' & synced!' : ' to history!'));
 }
 
 // ══ SAVE AS IMAGE ═════════════════════════════════════════════
 async function saveImg(fmt) {
-  const el  = document.getElementById('printable-bill');
-  if (!el) { showToast('⚠️ No bill to capture'); return; }
-  const btnId = fmt === 'jpg' ? 'btn-jpg' : 'btn-png';
-  const btn   = document.getElementById(btnId);
-  const lbl   = btn.innerHTML;
-  btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Saving…';
+  const el=document.getElementById('printable-bill');
+  if(!el){showToast('⚠️ No bill to capture');return;}
+  const btnId=fmt==='jpg'?'btn-jpg':'btn-png';
+  const btn=document.getElementById(btnId);
+  const lbl=btn.innerHTML;
+  btn.disabled=true; btn.innerHTML='<span class="loader"></span> Saving…';
   try {
-    const canvas  = await html2canvas(el, { scale:2, useCORS:true, backgroundColor:'#fff', logging:false });
-    const mime    = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
-    const dataUrl = canvas.toDataURL(mime, fmt === 'jpg' ? 0.95 : 1.0);
-    const fname   = 'Bill_' + (currentBill?.billNumber || Date.now()) + '.' + fmt;
-    const a = document.createElement('a');
-    a.href = dataUrl; a.download = fname;
+    const canvas=await html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#fff',logging:false});
+    const mime=fmt==='jpg'?'image/jpeg':'image/png';
+    const dataUrl=canvas.toDataURL(mime,fmt==='jpg'?0.95:1.0);
+    const fname='Bill_'+(currentBill?.billNumber||Date.now())+'.'+fmt;
+    const a=document.createElement('a');
+    a.href=dataUrl; a.download=fname;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    showToast('✅ Saved: ' + fname);
-  } catch(e) { showToast('❌ Image save failed: ' + e.message); }
-  btn.disabled = false; btn.innerHTML = lbl;
+    showToast('✅ Saved: '+fname);
+  } catch(e){showToast('❌ Image save failed: '+e.message);}
+  btn.disabled=false; btn.innerHTML=lbl;
 }
 
 // ══ HISTORY ══════════════════════════════════════════════════
 function loadHistory() {
-  const name = (document.getElementById('search-name')?.value || '').toLowerCase();
-  const date =  document.getElementById('search-date')?.value || '';
-  let bills = loadBills();
-  if (name) bills = bills.filter(b => (b.customerName||'').toLowerCase().includes(name));
-  if (date) bills = bills.filter(b => b.date === date);
-  const list = document.getElementById('bill-list');
-  if (!bills.length) {
-    list.innerHTML = `<div class="empty-state"><div class="es-icon">📭</div><h3>No bills found</h3><p>Bills you save will appear here.</p></div>`;
+  const name=(document.getElementById('search-name')?.value||'').toLowerCase();
+  const date=document.getElementById('search-date')?.value||'';
+  let bills=loadBills();
+  if(name) bills=bills.filter(b=>(b.customerName||'').toLowerCase().includes(name));
+  if(date) bills=bills.filter(b=>b.date===date);
+  const list=document.getElementById('bill-list');
+  if(!bills.length){
+    list.innerHTML=`<div class="empty-state"><div class="es-icon">📭</div><h3>No bills found</h3><p>Bills you save will appear here.</p></div>`;
     return;
   }
-  list.innerHTML = bills.map(b => {
-    const nc = b.items?.length||0, lc = b.leafyItems?.length||0;
+  list.innerHTML=bills.map(b=>{
+    const nc=b.items?.length||0, lc=b.leafyItems?.length||0;
     return `<div class="bill-card" onclick="openBill('${b.id}')">
       <div class="bc-icon">${b.mode==='sell'?'💰':'🛒'}</div>
       <div class="bc-info">
@@ -931,187 +1055,161 @@ function loadHistory() {
   }).join('');
 }
 function openBill(id) {
-  const bill = loadBills().find(b => b.id === id);
-  if (!bill) return;
-  currentBill = bill;
-  billSaved   = true;   // already in history
+  const bill=loadBills().find(b=>b.id===id);
+  if(!bill) return;
+  currentBill=bill; billSaved=true;
   renderPreview(bill);
-  // Mark save button as already saved
-  const btn = document.getElementById('btn-save');
-  if (btn) { btn.innerHTML = '✅ Saved!'; btn.style.background = '#edf7f1'; btn.style.color = 'var(--green)'; }
-  const note = document.getElementById('save-note');
-  if (note) note.style.display = 'block';
+  const btn=document.getElementById('btn-save');
+  if(btn){btn.innerHTML='✅ Saved!';btn.style.background='#edf7f1';btn.style.color='var(--green)';}
+  const note=document.getElementById('save-note');
+  if(note) note.style.display='block';
   showScreen('preview');
 }
-function delBill(e, id) {
+function delBill(e,id) {
   e.stopPropagation();
-  openModal('🗑️ Delete Bill', 'Are you sure you want to permanently delete this bill?', () => {
-    saveBills(loadBills().filter(b => b.id !== id));
+  openModal('🗑️ Delete Bill','Are you sure you want to permanently delete this bill?',()=>{
+    saveBills(loadBills().filter(b=>b.id!==id));
     closeModal(); showToast('🗑️ Bill deleted'); loadHistory();
   });
 }
 function clearSearch() {
-  document.getElementById('search-name').value = '';
-  document.getElementById('search-date').value = '';
+  document.getElementById('search-name').value='';
+  document.getElementById('search-date').value='';
   loadHistory();
 }
 
 // ══ MANAGE ITEMS ══════════════════════════════════════════════
 function renderItemsList() {
-  const q   = (document.getElementById('item-search')?.value || '').toLowerCase();
-  const all = loadItems();
-  const filtered = q ? all.filter(i => i.tel.toLowerCase().includes(q) || (i.eng||'').toLowerCase().includes(q)) : all;
-  const norm = getNormal(filtered), leaf = getLeafy(filtered);
-
-  // counts
-  const totalNorm = getNormal(all).length, totalLeaf = getLeafy(all).length;
-  document.getElementById('item-count').textContent  = `${all.length} items total`;
-  document.getElementById('n-item-count').textContent = `${totalNorm} item${totalNorm!==1?'s':''}`;
-  document.getElementById('l-item-count').textContent = `${totalLeaf} item${totalLeaf!==1?'s':''}`;
-
-  const buildRows = (items, sec) => {
-    if (!items.length) return `<div class="empty-state" style="padding:26px 20px"><p style="color:var(--muted);font-size:.9rem">No items yet. Add one above!</p></div>`;
-    const bg  = sec === 'leafy' ? '#e8f5f2' : '#edf7f1';
-    const col = sec === 'leafy' ? 'var(--leafy)' : 'var(--green)';
-    return items.map(i => `
+  const q=(document.getElementById('item-search')?.value||'').toLowerCase();
+  const all=loadItems();
+  const filtered=q?all.filter(i=>i.tel.toLowerCase().includes(q)||(i.eng||'').toLowerCase().includes(q)):all;
+  const norm=getNormal(filtered), leaf=getLeafy(filtered);
+  const tn=getNormal(all).length, tl=getLeafy(all).length;
+  document.getElementById('item-count').textContent=`${all.length} items total`;
+  document.getElementById('n-item-count').textContent=`${tn} item${tn!==1?'s':''}`;
+  document.getElementById('l-item-count').textContent=`${tl} item${tl!==1?'s':''}`;
+  const buildRows=(items,sec)=>{
+    if(!items.length) return `<div class="empty-state" style="padding:26px 20px"><p style="color:var(--muted);font-size:.9rem">No items yet. Add one above!</p></div>`;
+    const bg=sec==='leafy'?'#e8f5f2':'#edf7f1', col=sec==='leafy'?'var(--leafy)':'var(--green)';
+    return items.map(i=>`
       <div class="manage-item-row" id="mrow-${i.no}">
         <div class="mi-no" style="background:${bg};color:${col}">${i.no}</div>
         <div class="mi-names">
           <div class="mi-tel">${esc(i.tel)}</div>
-          ${i.eng ? `<div class="mi-eng">${esc(i.eng)}</div>` : ''}
+          ${i.eng?`<div class="mi-eng">${esc(i.eng)}</div>`:''}
         </div>
         <span class="mi-badge ${i.orig?(sec==='leafy'?'leafy':'orig'):'custom'}">${i.orig?'Original':'Custom'}</span>
         <div class="mi-actions">
           <button class="mi-btn mi-btn-edit"
             onclick="openEditModal(${i.no},'${escA(i.tel)}','${escA(i.eng||'')}','${sec}')">
-            ✏️ <span>Edit</span>
-          </button>
+            ✏️ <span>Edit</span></button>
           <button class="mi-btn mi-btn-del" onclick="confirmDelItem(${i.no},'${escA(i.tel)}')">
-            🗑️ <span>Delete</span>
-          </button>
+            🗑️ <span>Delete</span></button>
         </div>
       </div>`).join('');
   };
-  document.getElementById('list-normal').innerHTML = buildRows(norm, 'normal');
-  document.getElementById('list-leafy').innerHTML  = buildRows(leaf, 'leafy');
+  document.getElementById('list-normal').innerHTML=buildRows(norm,'normal');
+  document.getElementById('list-leafy').innerHTML=buildRows(leaf,'leafy');
 }
-
-// ── Add item ──────────────────────────────────────────────────
 function addItem() {
-  const noRaw  = document.getElementById('add-no').value.trim();
-  const sec    = document.getElementById('add-section').value;
-  const tel    = document.getElementById('add-tel').value.trim();
-  const eng    = document.getElementById('add-eng').value.trim();
-  if (!noRaw) { showToast('⚠️ Serial number is required!'); document.getElementById('add-no').focus(); return; }
-  if (!tel)   { showToast('⚠️ Telugu name is required!');   document.getElementById('add-tel').focus(); return; }
-  let displayNo = parseInt(noRaw, 10);
-  if (isNaN(displayNo) || displayNo < 1) { showToast('⚠️ Serial must be a positive number!'); return; }
-  // Compute actual storage no
-  let actualNo = sec === 'leafy'
-    ? (displayNo < 100 ? 100 + displayNo : displayNo)
-    : Math.min(displayNo, 99);
-  const all = loadItems();
-  if (all.some(i => i.no === actualNo)) {
-    const ex = all.find(i => i.no === actualNo);
-    showToast(`⚠️ Serial ${displayNo} already used by: ${ex.tel}`); return;
+  const noRaw=document.getElementById('add-no').value.trim();
+  const sec=document.getElementById('add-section').value;
+  const tel=document.getElementById('add-tel').value.trim();
+  const eng=document.getElementById('add-eng').value.trim();
+  if(!noRaw){showToast('⚠️ Serial number is required!');document.getElementById('add-no').focus();return;}
+  if(!tel){showToast('⚠️ Telugu name is required!');document.getElementById('add-tel').focus();return;}
+  let dn=parseInt(noRaw,10);
+  if(isNaN(dn)||dn<1){showToast('⚠️ Serial must be a positive number!');return;}
+  let actualNo=sec==='leafy'?(dn<100?100+dn:dn):Math.min(dn,99);
+  const all=loadItems();
+  if(all.some(i=>i.no===actualNo)){
+    const ex=all.find(i=>i.no===actualNo);
+    showToast(`⚠️ Serial ${dn} already used by: ${ex.tel}`);return;
   }
-  all.push({ no: actualNo, tel, eng, orig: false });
+  all.push({no:actualNo,tel,eng,orig:false});
   saveItems(all);
   clearAddForm();
   renderItemsList();
-  showToast('✅ Item added!');
-  setTimeout(() => {
-    const el = document.getElementById('mrow-' + actualNo);
-    if (el) el.scrollIntoView({ behavior:'smooth', block:'center' });
-  }, 150);
+  showToast('✅ Item added'+(FB_CONFIGURED?' & synced!':'!'));
+  setTimeout(()=>{const el=document.getElementById('mrow-'+actualNo);if(el) el.scrollIntoView({behavior:'smooth',block:'center'});},150);
 }
 function clearAddForm() {
-  document.getElementById('add-no').value  = '';
-  document.getElementById('add-tel').value = '';
-  document.getElementById('add-eng').value = '';
+  document.getElementById('add-no').value='';
+  document.getElementById('add-tel').value='';
+  document.getElementById('add-eng').value='';
 }
-
-// ── Edit item ─────────────────────────────────────────────────
-function openEditModal(no, tel, eng, sec) {
-  document.getElementById('edit-id').value      = no;
-  document.getElementById('edit-no').value      = sec === 'leafy' && no >= 100 && no < 200 ? no - 100 : no;
-  document.getElementById('edit-section').value = sec;
-  document.getElementById('edit-tel').value     = tel;
-  document.getElementById('edit-eng').value     = eng;
-  document.getElementById('edit-modal').style.display = 'flex';
-  setTimeout(() => document.getElementById('edit-tel').focus(), 100);
+function openEditModal(no,tel,eng,sec) {
+  document.getElementById('edit-id').value=no;
+  document.getElementById('edit-no').value=sec==='leafy'&&no>=100&&no<200?no-100:no;
+  document.getElementById('edit-section').value=sec;
+  document.getElementById('edit-tel').value=tel;
+  document.getElementById('edit-eng').value=eng;
+  document.getElementById('edit-modal').style.display='flex';
+  setTimeout(()=>document.getElementById('edit-tel').focus(),100);
 }
-function closeEditModal() { document.getElementById('edit-modal').style.display = 'none'; }
-
+function closeEditModal(){document.getElementById('edit-modal').style.display='none';}
 function saveEdit() {
-  const oldNo  = parseInt(document.getElementById('edit-id').value, 10);
-  const noRaw  = document.getElementById('edit-no').value.trim();
-  const sec    = document.getElementById('edit-section').value;
-  const tel    = document.getElementById('edit-tel').value.trim();
-  const eng    = document.getElementById('edit-eng').value.trim();
-  if (!noRaw) { showToast('⚠️ Serial number is required!'); return; }
-  if (!tel)   { showToast('⚠️ Telugu name is required!');   return; }
-  let displayNo = parseInt(noRaw, 10);
-  if (isNaN(displayNo) || displayNo < 1) { showToast('⚠️ Serial must be positive!'); return; }
-  let actualNo = sec === 'leafy'
-    ? (displayNo < 100 ? 100 + displayNo : displayNo)
-    : Math.min(displayNo, 99);
-  const all = loadItems();
-  if (actualNo !== oldNo && all.some(i => i.no === actualNo)) {
-    const ex = all.find(i => i.no === actualNo);
-    showToast(`⚠️ Serial ${displayNo} already used by: ${ex.tel}`); return;
+  const oldNo=parseInt(document.getElementById('edit-id').value,10);
+  const noRaw=document.getElementById('edit-no').value.trim();
+  const sec=document.getElementById('edit-section').value;
+  const tel=document.getElementById('edit-tel').value.trim();
+  const eng=document.getElementById('edit-eng').value.trim();
+  if(!noRaw){showToast('⚠️ Serial number is required!');return;}
+  if(!tel){showToast('⚠️ Telugu name is required!');return;}
+  let dn=parseInt(noRaw,10);
+  if(isNaN(dn)||dn<1){showToast('⚠️ Serial must be positive!');return;}
+  let actualNo=sec==='leafy'?(dn<100?100+dn:dn):Math.min(dn,99);
+  const all=loadItems();
+  if(actualNo!==oldNo&&all.some(i=>i.no===actualNo)){
+    const ex=all.find(i=>i.no===actualNo);
+    showToast(`⚠️ Serial ${dn} already used by: ${ex.tel}`);return;
   }
-  const idx = all.findIndex(i => i.no === oldNo);
-  if (idx !== -1) all[idx] = { ...all[idx], no: actualNo, tel, eng };
+  const idx=all.findIndex(i=>i.no===oldNo);
+  if(idx!==-1) all[idx]={...all[idx],no:actualNo,tel,eng};
   saveItems(all);
   closeEditModal();
   renderItemsList();
-  showToast('✅ Item updated!');
+  showToast('✅ Item updated'+(FB_CONFIGURED?' & synced!':'!'));
 }
-
-// ── Delete item ───────────────────────────────────────────────
-function confirmDelItem(no, tel) {
-  openModal('🗑️ Delete Item', `Are you sure you want to delete "${tel}"?\nThis cannot be undone.`, () => {
-    const all = loadItems().filter(i => i.no !== no);
+function confirmDelItem(no,tel) {
+  openModal('🗑️ Delete Item',`Are you sure you want to delete "${tel}"?\nThis cannot be undone.`,()=>{
+    const all=loadItems().filter(i=>i.no!==no);
     saveItems(all);
-    closeModal();
-    renderItemsList();
-    showToast('🗑️ Item deleted');
+    closeModal(); renderItemsList(); showToast('🗑️ Item deleted');
   });
 }
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && document.activeElement?.id === 'add-tel')  addItem();
-  if (e.key === 'Enter' && document.activeElement?.id === 'edit-tel') saveEdit();
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.activeElement?.id==='add-tel') addItem();
+  if(e.key==='Enter'&&document.activeElement?.id==='edit-tel') saveEdit();
 });
 
 // ══ MODAL ════════════════════════════════════════════════════
-function openModal(title, msg, cb) {
-  document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-msg').textContent   = msg;
-  document.getElementById('modal-confirm').onclick   = cb;
-  document.getElementById('modal').style.display = 'flex';
+function openModal(title,msg,cb){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-msg').textContent=msg;
+  document.getElementById('modal-confirm').onclick=cb;
+  document.getElementById('modal').style.display='flex';
 }
-function closeModal() { document.getElementById('modal').style.display = 'none'; }
-function closePngModal() { document.getElementById('png-modal').style.display = 'none'; }
+function closeModal(){document.getElementById('modal').style.display='none';}
+function closePngModal(){document.getElementById('png-modal').style.display='none';}
 
 // ══ UTILS ════════════════════════════════════════════════════
-function genBillNo() {
-  const n = new Date();
+function genBillNo(){
+  const n=new Date();
   return `SBV-${n.getFullYear().toString().slice(-2)}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}-${String(Math.floor(Math.random()*999)+1).padStart(3,'0')}`;
 }
-function fmtDate(d) {
-  if (!d) return '';
-  return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day:'2-digit', month:'2-digit', year:'numeric' });
+function fmtDate(d){
+  if(!d) return'';
+  return new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});
 }
 let toastT;
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3200);
 }
-function esc(s)  { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function escA(s) { return (s||'').replace(/'/g,'&#39;').replace(/"/g,'&quot;'); }
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escA(s){return(s||'').replace(/'/g,'&#39;').replace(/"/g,'&quot;');}
 </script>
 </body>
 </html>
